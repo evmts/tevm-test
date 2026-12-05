@@ -5,7 +5,6 @@ import { defineConfig } from 'vocs/config'
 const tevmSites = [
 	{ text: 'Tevm Node', link: 'https://node.tevm.sh' },
 	{ text: 'Contract', link: 'https://contract.tevm.sh' },
-	{ text: 'Utils', link: 'https://utils.tevm.sh' },
 	{ text: 'Logger', link: 'https://logger.tevm.sh' },
 	{ text: 'Test', link: 'https://test.tevm.sh' },
 	{ text: 'Ethers', link: 'https://ethers.tevm.sh' },

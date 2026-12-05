@@ -7,7 +7,6 @@ export type TevmSite = {
 export const tevmSites: readonly TevmSite[] = [
 	{ name: 'Node', href: 'https://node.tevm.sh', description: 'In-memory EVM node for JavaScript' },
 	{ name: 'Contract', href: 'https://contract.tevm.sh', description: 'Type-safe contract instances' },
-	{ name: 'Utils', href: 'https://utils.tevm.sh', description: 'EVM utility functions' },
 	{ name: 'Logger', href: 'https://logger.tevm.sh', description: 'Structured logging for Tevm' },
 	{ name: 'Test', href: 'https://test.tevm.sh', description: 'Matchers, test node & test utils' },
 	{ name: 'Ethers', href: 'https://ethers.tevm.sh', description: 'Ethers.js adapters' },

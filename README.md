@@ -97,4 +97,9 @@ pnpm bench      # vitest bench for matcher hot paths and transaction matchers
 Vitest, which has no loadable CommonJS entry.
 
 Releases are managed with Changesets and published from GitHub Actions with npm
-provenance.
+provenance once npm trusted publishing is configured for `evmts/tevm-test` and
+`release.yml`.
+
+## License
+
+[MIT](./LICENSE)

@@ -7,17 +7,16 @@ description: How tevm-test fits with Tevm core and the other split repositories
 
 ## Where this repo sits
 
-Tevm used to be a single monorepo, [`evmts/tevm-monorepo`](https://github.com/evmts/tevm-monorepo).
-It is being split into focused repositories, each publishing its own packages on its own cadence with
+Tevm used to be a single monorepo, [`evmts/tevm`](https://github.com/evmts/tevm) (formerly `evmts/tevm-monorepo`).
+It has been split into focused repositories, each publishing its own packages on its own cadence with
 its Git history preserved. `evmts/tevm-test` is the one that owns testing.
 
 ```
-tevm-monorepo        core node, EVM, state, actions, memory-client — the `tevm` package
+tevm                 core node, EVM, state, actions, memory-client — the `tevm` package
 ├── tevm-test        @tevm/test-matchers, @tevm/test-node, @tevm/test-utils   ← you are here
 ├── tevm-contract    @tevm/contract — the shared, type-safe contract kernel
-├── tevm-utils       @tevm/utils — shared low-level helpers
 ├── tevm-bundler     Solidity-import compiler and the Vite/webpack/Rollup/… plugins
-├── tevm-cli         @tevm/cli — the `tevm` binary
+├── tevm-cli         @tevm/cli — the `tevm` binary and `tevm-run`
 ├── tevm-ethers      Ethers v6 integration
 ├── tevm-logger      @tevm/logger — shared structured logging
 ├── tevm-mud         @tevm/mud — MUD optimistic state integration
@@ -70,7 +69,7 @@ That coupling is a convention, not a constraint enforced by the resolver. `@tevm
 
 Issues and pull requests for anything on this site belong in
 [`evmts/tevm-test`](https://github.com/evmts/tevm-test). Bugs in the EVM itself, in forking, or in the
-JSON-RPC layer belong in [`evmts/tevm-monorepo`](https://github.com/evmts/tevm-monorepo).
+JSON-RPC layer belong in [`evmts/tevm`](https://github.com/evmts/tevm).
 
 Local development needs Node 24 and pnpm 9:
 
