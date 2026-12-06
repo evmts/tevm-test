@@ -474,4 +474,68 @@ describe('ethMethodToCacheKey', () => {
 			'["2.0","eth_getUserOperationReceipt","0x88df016429689c079f3b2f6ad39fa052532c56795b733da78a91ebe6a713944b"]',
 		)
 	})
+
+	// Regression: a bare string topic kept its case, so the same filter missed the cache.
+	it('should normalize the case of string eth_getLogs topics', () => {
+		const cacheKeyFn = ethMethodToCacheKey('eth_getLogs')
+		const request = (topics: unknown[]) =>
+			({
+				jsonrpc: '2.0',
+				method: 'eth_getLogs',
+				params: [{ fromBlock: '0x1', toBlock: '0x2', topics }],
+			}) as unknown as Request<'eth_getLogs'>
+		const upper = request(['0xABCDEF', null, ['0xFF', '0xAA']])
+		const lower = request(['0xabcdef', null, ['0xaa', '0xff']])
+
+		expect(cacheKeyFn(upper)).toBe(cacheKeyFn(lower))
+		expect(cacheKeyFn(upper)).toBe('["2.0","eth_getLogs","0x1","0x2",null,["0xabcdef",null,["0xaa","0xff"]]]')
+	})
+
+	// Regression: positional params after the state override (block overrides) were dropped
+	// from the key, so two estimates with different block overrides collided.
+	it('should include eth_estimateGas params after the state override', () => {
+		const cacheKeyFn = ethMethodToCacheKey('eth_estimateGas')
+		const request = (blockOverrides: Record<string, string>) =>
+			({
+				jsonrpc: '2.0',
+				method: 'eth_estimateGas',
+				params: [{ to: '0x0000000000000000000000000000000000000001' }, '0x1', {}, blockOverrides],
+			}) as unknown as Request<'eth_estimateGas'>
+
+		expect(cacheKeyFn(request({ baseFeePerGas: '0x1' }))).not.toBe(cacheKeyFn(request({ baseFeePerGas: '0x2' })))
+		expect(cacheKeyFn(request({ baseFeePerGas: '0x1' }))).toBe(
+			'["2.0","eth_estimateGas","to","0x0000000000000000000000000000000000000001","0x1",{},{"baseFeePerGas":"0x1"}]',
+		)
+	})
+
+	it('should keep the eth_estimateGas key unchanged for three or fewer params', () => {
+		const cacheKeyFn = ethMethodToCacheKey('eth_estimateGas')
+		const request = {
+			jsonrpc: '2.0' as const,
+			method: 'eth_estimateGas' as const,
+			params: [{ to: '0x0000000000000000000000000000000000000001' }, '0x1'],
+		} as const satisfies Request<'eth_estimateGas'>
+
+		expect(cacheKeyFn(request)).toBe(
+			'["2.0","eth_estimateGas","to","0x0000000000000000000000000000000000000001","0x1",null]',
+		)
+	})
+
+	// Regression: user operations that differ only in which optional field carries a value
+	// used to share one eth_estimateUserOperationGas cache key.
+	it('should generate distinct eth_estimateUserOperationGas keys for factory vs paymaster', () => {
+		const cacheKeyFn = ethMethodToCacheKey('eth_estimateUserOperationGas')
+		const entryPoint = '0x0000000071727De22E5E9d8BAf0edAc6f37da032'
+		const contract = '0x2222222222222222222222222222222222222222'
+		const request = (extra: Record<string, string>) =>
+			({
+				jsonrpc: '2.0',
+				method: 'eth_estimateUserOperationGas',
+				params: [{ sender: '0x1111111111111111111111111111111111111111', nonce: '0x1', ...extra }, entryPoint],
+			}) as unknown as Request<'eth_estimateUserOperationGas'>
+
+		expect(cacheKeyFn(request({ factory: contract, factoryData: '0xabcd' }))).not.toBe(
+			cacheKeyFn(request({ paymaster: contract, paymasterData: '0xabcd' })),
+		)
+	})
 })

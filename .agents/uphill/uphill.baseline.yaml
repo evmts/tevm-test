@@ -1,0 +1,98 @@
+# Each measurement's `baseline`, the size, count, or check `uphill --update` accepted, and its
+# `target`. Edit a target here, and each run reports what changed since the baseline.
+
+verification:
+  lean-no-sorry:
+    "*": { baseline: pass }
+  lean-theorems: { baseline: 73, target: 60 }
+  smt-proofs: { baseline: 19, target: 16 }
+  smt-source-pins: { baseline: 22, target: 20 }
+
+safety:
+  audit-registered:
+    "*": { baseline: pass }
+  no-todo-markers:
+    "*": { baseline: pass }
+    packages/test-matchers/src/matchers/errors/handleTransaction.ts: { baseline: fail }
+    packages/test-matchers/src/matchers/errors/toBeReverted.ts: { baseline: fail }
+    packages/test-node/src/createTestSnapshotClient.ts: { baseline: fail }
+    packages/test-node/src/internal/ethMethodToCacheKey.ts: { baseline: fail }
+    packages/test-node/src/snapshot/createCachedTransport.ts: { baseline: fail }
+  type-escapes: { baseline: 5, target: 0 }
+
+tests:
+  spec-coverage: { baseline: 85.1, target: 95 }
+  fuzz-targets: { baseline: 4, target: 4 }
+  skipped-tests: { baseline: 11, target: 0 }
+
+footprint:
+  file-lines:
+    "*": { target: 350 }
+    packages/test-matchers/src/chainable/chainable.ts: { baseline: 349 }
+    packages/test-matchers/src/chainable/types.ts: { baseline: 67 }
+    packages/test-matchers/src/common/handleTransaction.ts: { baseline: 53 }
+    packages/test-matchers/src/common/types.ts: { baseline: 34 }
+    packages/test-matchers/src/index.ts: { baseline: 86 }
+    packages/test-matchers/src/matchers/balance/getBalanceChange.ts: { baseline: 11 }
+    packages/test-matchers/src/matchers/balance/getDiffMethodsFromPrestateTrace.ts: { baseline: 45 }
+    packages/test-matchers/src/matchers/balance/getTokenBalanceChange.ts: { baseline: 90 }
+    packages/test-matchers/src/matchers/balance/handleTransaction.ts: { baseline: 76 }
+    packages/test-matchers/src/matchers/balance/index.ts: { baseline: 145 }
+    packages/test-matchers/src/matchers/balance/toChangeBalance.ts: { baseline: 43 }
+    packages/test-matchers/src/matchers/balance/toChangeBalances.ts: { baseline: 61 }
+    packages/test-matchers/src/matchers/balance/toChangeTokenBalance.ts: { baseline: 49 }
+    packages/test-matchers/src/matchers/balance/toChangeTokenBalances.ts: { baseline: 71 }
+    packages/test-matchers/src/matchers/balance/types.ts: { baseline: 25 }
+    packages/test-matchers/src/matchers/contract/getSelectorToCalldataMap.ts: { baseline: 29 }
+    packages/test-matchers/src/matchers/contract/index.ts: { baseline: 174 }
+    packages/test-matchers/src/matchers/contract/toCallContractFunction.ts: { baseline: 65 }
+    packages/test-matchers/src/matchers/contract/types.ts: { baseline: 8 }
+    packages/test-matchers/src/matchers/contract/withFunctionArgs.ts: { baseline: 56 }
+    packages/test-matchers/src/matchers/contract/withFunctionNamedArgs.ts: { baseline: 61 }
+    packages/test-matchers/src/matchers/errors/handleTransaction.ts: { baseline: 191 }
+    packages/test-matchers/src/matchers/errors/index.ts: { baseline: 213 }
+    packages/test-matchers/src/matchers/errors/toBeReverted.ts: { baseline: 25 }
+    packages/test-matchers/src/matchers/errors/toBeRevertedWithError.ts: { baseline: 119 }
+    packages/test-matchers/src/matchers/errors/toBeRevertedWithString.ts: { baseline: 28 }
+    packages/test-matchers/src/matchers/errors/types.ts: { baseline: 14 }
+    packages/test-matchers/src/matchers/errors/withErrorArgs.ts: { baseline: 48 }
+    packages/test-matchers/src/matchers/errors/withErrorNamedArgs.ts: { baseline: 57 }
+    packages/test-matchers/src/matchers/events/index.ts: { baseline: 163 }
+    packages/test-matchers/src/matchers/events/toEmit.ts: { baseline: 101 }
+    packages/test-matchers/src/matchers/events/types.ts: { baseline: 22 }
+    packages/test-matchers/src/matchers/events/withEventArgs.ts: { baseline: 68 }
+    packages/test-matchers/src/matchers/events/withEventNamedArgs.ts: { baseline: 66 }
+    packages/test-matchers/src/matchers/state/index.ts: { baseline: 113 }
+    packages/test-matchers/src/matchers/state/toBeInitializedAccount.ts: { baseline: 32 }
+    packages/test-matchers/src/matchers/state/toHaveState.ts: { baseline: 71 }
+    packages/test-matchers/src/matchers/state/toHaveStorageAt.ts: { baseline: 43 }
+    packages/test-matchers/src/matchers/state/types.ts: { baseline: 12 }
+    packages/test-matchers/src/matchers/utils/deepEqual.ts: { baseline: 18 }
+    packages/test-matchers/src/matchers/utils/index.ts: { baseline: 106 }
+    packages/test-matchers/src/matchers/utils/toBeAddress.ts: { baseline: 23 }
+    packages/test-matchers/src/matchers/utils/toBeHex.ts: { baseline: 44 }
+    packages/test-matchers/src/matchers/utils/toEqualAddress.ts: { baseline: 43 }
+    packages/test-matchers/src/matchers/utils/toEqualHex.ts: { baseline: 76 }
+    packages/test-node/src/createTestSnapshotClient.ts: { baseline: 109 }
+    packages/test-node/src/createTestSnapshotNode.ts: { baseline: 43 }
+    packages/test-node/src/createTestSnapshotTransport.ts: { baseline: 51 }
+    packages/test-node/src/index.ts: { baseline: 16 }
+    packages/test-node/src/internal/ethMethodToCacheKey.ts: { baseline: 98 }
+    packages/test-node/src/internal/isCachedJsonRpcMethod.ts: { baseline: 168 }
+    packages/test-node/src/internal/normalizeBlockTag.ts: { baseline: 35 }
+    packages/test-node/src/internal/normalizeHex.ts: { baseline: 20 }
+    packages/test-node/src/internal/normalizeTx.ts: { baseline: 62 }
+    packages/test-node/src/internal/normalizeUserOperation.ts: { baseline: 83 }
+    packages/test-node/src/internal/resolveBunTestSnapshotPath.ts: { baseline: 28 }
+    packages/test-node/src/internal/resolveVitestTestSnapshotPath.ts: { baseline: 19 }
+    packages/test-node/src/snapshot/SnapshotManager.ts: { baseline: 122 }
+    packages/test-node/src/snapshot/createCachedTransport.ts: { baseline: 53 }
+    packages/test-node/src/types.ts: { baseline: 110 }
+    packages/test-utils/src/getAlchemyUrl.ts: { baseline: 74 }
+    packages/test-utils/src/index.ts: { baseline: 9 }
+    packages/test-utils/src/simpleContract.ts: { baseline: 15 }
+    packages/test-utils/src/transports.ts: { baseline: 54 }
+
+documentation:
+  broken-links:
+    "*": { baseline: pass }

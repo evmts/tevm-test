@@ -292,4 +292,44 @@ describe('normalizeUserOperation', () => {
 		expect(result).not.toContain('undefined')
 		expect(result).not.toContain('null')
 	})
+
+	// Regression: before the labels, these pairs produced identical arrays and therefore
+	// identical eth_estimateUserOperationGas cache keys.
+	it('should not collide when the same value sits in different optional fields', () => {
+		const base = {
+			sender: '0x1111111111111111111111111111111111111111',
+			nonce: '0x1',
+			callData: '0x',
+			callGasLimit: '0x1',
+			verificationGasLimit: '0x1',
+			preVerificationGas: '0x1',
+			maxFeePerGas: '0x1',
+			maxPriorityFeePerGas: '0x1',
+			signature: '0x',
+		} as const
+		const contract = '0x2222222222222222222222222222222222222222'
+		const withFactory = { ...base, factory: contract, factoryData: '0xabcd' } as RpcUserOperation
+		const withPaymaster = { ...base, paymaster: contract, paymasterData: '0xabcd' } as RpcUserOperation
+		const withInitCode = { ...base, initCode: '0xabcd' } as RpcUserOperation
+		const withPaymasterAndData = { ...base, paymasterAndData: '0xabcd' } as RpcUserOperation
+
+		expect(normalizeUserOperation(withFactory)).not.toEqual(normalizeUserOperation(withPaymaster))
+		expect(normalizeUserOperation(withInitCode)).not.toEqual(normalizeUserOperation(withPaymasterAndData))
+	})
+
+	it('should label every value with its field name', () => {
+		const result = normalizeUserOperation({
+			sender: '0xAA',
+			factory: '0xBB',
+			eip7702Auth: { address: '0xCC' },
+		} as unknown as RpcUserOperation)
+
+		expect(result).toEqual(['eip7702Auth.address', '0xcc', 'sender', '0xaa', 'factory', '0xbb'])
+	})
+
+	it('should stay case-insensitive after labeling', () => {
+		const lower = normalizeUserOperation({ sender: '0xabcdef', callData: '0xdeadbeef' } as unknown as RpcUserOperation)
+		const upper = normalizeUserOperation({ sender: '0xABCDEF', callData: '0xDEADBEEF' } as unknown as RpcUserOperation)
+		expect(lower).toEqual(upper)
+	})
 })

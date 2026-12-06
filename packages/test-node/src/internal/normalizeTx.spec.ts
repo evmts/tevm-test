@@ -224,4 +224,15 @@ describe('normalizeTx', () => {
 		expect(flatResult).toContain('0xfrom') // from address
 		expect(flatResult).toContain('0xto') // to address
 	})
+
+	// Regression: `input` (the execution-client alias of `data`) was ignored, so two calls
+	// that differed only in `input` calldata shared one cache key.
+	it('should include the input calldata alias', () => {
+		const a = normalizeTx({ to: '0xTO', input: '0xAAAA' })
+		const b = normalizeTx({ to: '0xTO', input: '0xBBBB' })
+
+		expect(a).toEqual(['input', '0xaaaa', 'to', '0xto'])
+		expect(a).not.toEqual(b)
+		expect(normalizeTx({ to: '0xTO', input: '0xAAAA' })).not.toEqual(normalizeTx({ to: '0xTO', data: '0xAAAA' }))
+	})
 })

@@ -102,4 +102,71 @@ describe('SnapshotManager', () => {
 
 		expect(newManager.get('reload-test')).toEqual(testData)
 	})
+
+	// Regression: an array or scalar JSON document was accepted as index-keyed cache entries.
+	it.each([
+		['an array', '[{"result":"0x1"}]'],
+		['null', 'null'],
+		['a string', '"0x1"'],
+		['a number', '42'],
+	])('should fail closed when the snapshot file holds %s', (_label, content) => {
+		fs.writeFileSync(snapshotPath, content)
+
+		expect(() => new SnapshotManager(() => snapshotPath)).toThrow('expected a JSON object of cache entries')
+	})
+
+	it('should treat a whitespace-only snapshot file as empty', () => {
+		fs.writeFileSync(snapshotPath, ' \n\t ')
+		const emptyManager = new SnapshotManager(() => snapshotPath)
+
+		expect(emptyManager.has('anything')).toBe(false)
+	})
+
+	it('should round-trip prototype-named keys without touching Object.prototype', async () => {
+		manager.set('__proto__', { polluted: true })
+		manager.set('constructor', '0x1')
+		manager.set('toString', '0x2')
+		await manager.save()
+
+		const reloaded = new SnapshotManager(() => snapshotPath)
+		expect(reloaded.get('__proto__')).toEqual({ polluted: true })
+		expect(reloaded.get('constructor')).toBe('0x1')
+		expect(reloaded.get('toString')).toBe('0x2')
+		expect(reloaded.has('hasOwnProperty')).toBe(false)
+		expect(({} as Record<string, unknown>)['polluted']).toBeUndefined()
+	})
+
+	it('should not write a file when there is nothing to save', async () => {
+		await manager.save()
+
+		expect(fs.existsSync(snapshotPath)).toBe(false)
+	})
+
+	it('should serialize concurrent saves and keep the last state', async () => {
+		const saves: Promise<void>[] = []
+		for (let i = 0; i < 25; i++) {
+			manager.set(`key-${i}`, i)
+			saves.push(manager.save())
+		}
+		await Promise.all(saves)
+
+		const saved = JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))
+		expect(Object.keys(saved)).toHaveLength(25)
+		expect(saved['key-24']).toBe(24)
+		expect(fs.readdirSync(snapshotDir)).toEqual(['test.snap.json'])
+	})
+
+	// Regression: a failed atomic swap left `<snapshot>.<pid>.<time>.<rand>.tmp` behind.
+	it('should remove the temp file and stay usable when the atomic swap fails', async () => {
+		manager.set('key', '0x1')
+		// A non-empty directory at the snapshot path makes rename() fail.
+		fs.mkdirSync(path.join(snapshotPath, 'blocker'), { recursive: true })
+
+		await expect(manager.save()).rejects.toThrow()
+		expect(fs.readdirSync(snapshotDir)).toEqual(['test.snap.json'])
+
+		fs.rmSync(snapshotPath, { recursive: true, force: true })
+		await manager.save()
+		expect(JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))).toEqual({ key: '0x1' })
+	})
 })

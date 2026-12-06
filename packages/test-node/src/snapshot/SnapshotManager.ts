@@ -55,7 +55,12 @@ export class SnapshotManager {
 				this.snapshots = new Map()
 				return this
 			}
-			const data = JSON.parse(content)
+			const data: unknown = JSON.parse(content)
+			// Fail closed on a corrupt snapshot file: an array or scalar would otherwise be
+			// accepted as index-keyed entries and silently replayed.
+			if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+				throw new Error(`Invalid snapshot file ${this.snapshotPath}: expected a JSON object of cache entries`)
+			}
 			this.snapshots = new Map(Object.entries(data))
 		} else {
 			this.snapshots = new Map()
@@ -104,7 +109,13 @@ export class SnapshotManager {
 		const content = JSON.stringify(data, null, 2)
 		const tempPath = `${this.snapshotPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
 
-		await fsPromises.writeFile(tempPath, content, 'utf-8')
-		await fsPromises.rename(tempPath, this.snapshotPath)
+		try {
+			await fsPromises.writeFile(tempPath, content, 'utf-8')
+			await fsPromises.rename(tempPath, this.snapshotPath)
+		} catch (error) {
+			// Never leave a partial temp file next to the snapshot when the atomic swap fails.
+			await fsPromises.rm(tempPath, { force: true })
+			throw error
+		}
 	}
 }

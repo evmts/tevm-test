@@ -1,0 +1,3 @@
+.lake/
+# No dependencies: the manifest holds no pins and Lake regenerates it on build.
+lake-manifest.json

@@ -3,12 +3,13 @@
  * Deterministic stateful property & fuzz suite for evmts/tevm-test.
  *
  * Exercises 600+ randomized stateful snapshot/revert transitions, RPC snapshot
- * transport cache hit/miss/persistence invariants, and adversarial matcher
+ * transport cache hit/miss/persistence invariants, evm_snapshot / evm_revert
+ * single-use semantics over balance, nonce, code and storage, and adversarial matcher
  * edge cases (checksummed/malformed addresses, padded/exact hex, nested BigInts,
  * prototype keys, and revert/state checkpoints).
  *
  * Usage:
- *   node scripts/fuzz.mjs [--trials <n>] [--seed <u32>] [--help]
+ *   node scripts/fuzz.mjs [--trials <n>] [--snapshot-steps <n>] [--seed <u32>] [--help]
  */
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -25,6 +26,8 @@ Usage:
 
 Options:
   --trials <n>   Number of randomized stateful & matcher trials (default: 600)
+  --snapshot-steps <n>
+                 evm_snapshot / evm_revert model-checking operations (default: 400)
   --seed <u32>   Deterministic PRNG seed (default: 0x7e57f022)
   -h, --help     Show this help message`)
 	process.exit(0)
@@ -41,6 +44,7 @@ function readIntFlag(name, fallback) {
 }
 
 const TRIALS = readIntFlag('--trials', 600)
+const SNAPSHOT_STEPS = readIntFlag('--snapshot-steps', 400)
 const SEED = readIntFlag('--seed', 0x7e57f022)
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const distTestNode = resolve(ROOT, 'packages/test-node/dist/index.js')
@@ -116,6 +120,7 @@ const MALFORMED_INPUTS = [
 const rng = createSeededRng(SEED)
 const started = performance.now()
 let assertions = 0
+let snapshotSummary = ''
 
 const tempDir = mkdtempSync(join(tmpdir(), 'tevm-test-fuzz-'))
 
@@ -320,7 +325,120 @@ try {
 	assertions += 1
 
 	// -------------------------------------------------------------------------
-	// 3. Matcher edge-case & adversarial input fuzzing (TRIALS = 600+)
+	// 3. evm_snapshot / evm_revert single-use model checking over balance, nonce,
+	//    code and storage (SNAPSHOT_STEPS ops on one long-lived node)
+	// -------------------------------------------------------------------------
+	{
+		const A = getAddress(`0x${'b1'.padStart(40, '0')}`)
+		const B = getAddress(`0x${'b2'.padStart(40, '0')}`)
+		const C = getAddress(`0x${'c1'.padStart(40, '0')}`)
+		const word = (n) => `0x${n.toString(16).padStart(64, '0')}`
+		const quantity = (n) => `0x${n.toString(16)}`
+		const codeOf = (value) => `0x00${value.toString(16).padStart(8, '0')}`
+		// Cells: balance(A), balance(B), nonce(A), nonce(B), storage(C, 0), storage(C, 1), code(C)
+		const CELL_COUNT = 7
+		const writeCell = (cell, value) => {
+			if (cell === 0) return client.request({ method: 'anvil_setBalance', params: [A, quantity(value)] })
+			if (cell === 1) return client.request({ method: 'anvil_setBalance', params: [B, quantity(value)] })
+			if (cell === 2) return client.request({ method: 'anvil_setNonce', params: [A, quantity(value)] })
+			if (cell === 3) return client.request({ method: 'anvil_setNonce', params: [B, quantity(value)] })
+			if (cell === 4) return client.request({ method: 'anvil_setStorageAt', params: [C, word(0), word(value)] })
+			if (cell === 5) return client.request({ method: 'anvil_setStorageAt', params: [C, word(1), word(value)] })
+			return client.request({ method: 'anvil_setCode', params: [C, codeOf(value)] })
+		}
+		// Storage is read with tevm_getAccount: eth_getStorageAt in @tevm/actions 1.0.0-rc.151
+		// right-pads short values (an upstream defect documented in SAFETY.md).
+		const readStorage = async (slot) => {
+			const account = await client.tevmGetAccount({ address: C, returnStorage: true, throwOnFail: false })
+			const value = account.storage?.[word(slot)]
+			// An all-zero slot is reported as '0x'.
+			return value === undefined || value === '0x' ? 0 : Number(BigInt(value))
+		}
+		const readCell = async (cell) => {
+			if (cell === 0) return Number(BigInt(await client.request({ method: 'eth_getBalance', params: [A, 'latest'] })))
+			if (cell === 1) return Number(BigInt(await client.request({ method: 'eth_getBalance', params: [B, 'latest'] })))
+			if (cell === 2)
+				return Number(BigInt(await client.request({ method: 'eth_getTransactionCount', params: [A, 'latest'] })))
+			if (cell === 3)
+				return Number(BigInt(await client.request({ method: 'eth_getTransactionCount', params: [B, 'latest'] })))
+			if (cell === 4) return readStorage(0)
+			if (cell === 5) return readStorage(1)
+			const code = await client.request({ method: 'eth_getCode', params: [C, 'latest'] })
+			return code === '0x' ? 0 : Number.parseInt(code.slice(4), 16)
+		}
+
+		// Reference model: live cells, saved snapshots by id, and a counter that only grows.
+		let cells = []
+		for (let cell = 0; cell < CELL_COUNT; cell++) {
+			// The node rejects empty code in anvil_setCode; a fresh account already has none.
+			if (cell !== 6) await writeCell(cell, 0)
+			cells.push(0)
+		}
+		const saved = new Map()
+		let lastId = 0
+		let reverts = 0
+		let rejected = 0
+
+		for (let step = 0; step < SNAPSHOT_STEPS; step++) {
+			const roll = rng()
+			if (roll < 0.22) {
+				const id = Number(BigInt(await client.request({ method: 'evm_snapshot' })))
+				assert(id > lastId, `snapshot step ${step}: id ${id} is not above the previous id ${lastId}`)
+				assert(!saved.has(id), `snapshot step ${step}: id ${id} reuses a live snapshot id`)
+				saved.set(id, [...cells])
+				lastId = id
+				assertions += 2
+			} else if (roll < 0.45 && lastId > 0) {
+				// Half live ids, the rest any id ever issued (often already invalidated) or never issued.
+				const live = [...saved.keys()]
+				const pickRoll = rng()
+				const id =
+					live.length > 0 && pickRoll < 0.5
+						? live[Math.floor(rng() * live.length)]
+						: pickRoll < 0.9
+							? 1 + Math.floor(rng() * lastId)
+							: lastId + 1 + Math.floor(rng() * 5)
+				const ok = await client.request({ method: 'evm_revert', params: [quantity(id)] })
+				const expected = saved.has(id)
+				assert(ok === expected, `snapshot step ${step}: evm_revert(${id}) returned ${ok}, model expected ${expected}`)
+				if (expected) {
+					cells = [...saved.get(id)]
+					// Single use: the reverted id and every later id are invalid from now on.
+					for (const key of [...saved.keys()]) if (key >= id) saved.delete(key)
+					reverts++
+				} else {
+					rejected++
+				}
+				assertions += 1
+			} else {
+				const cell = Math.floor(rng() * CELL_COUNT)
+				// Nonces and code use nonzero values; balances and storage also exercise zero.
+				const zeroOk = cell !== 2 && cell !== 3 && cell !== 6
+				const value = zeroOk && rng() < 0.15 ? 0 : 1 + Math.floor(rng() * 250)
+				await writeCell(cell, value)
+				cells[cell] = value
+			}
+
+			// After a revert (or every eighth step) every cell must match; otherwise spot-check two.
+			const full = roll >= 0.22 && roll < 0.45 ? true : step % 8 === 0
+			const toCheck = full
+				? Array.from({ length: CELL_COUNT }, (_, i) => i)
+				: [step % CELL_COUNT, (step * 3 + 1) % CELL_COUNT]
+			for (const cell of toCheck) {
+				const actual = await readCell(cell)
+				assert(
+					actual === cells[cell],
+					`snapshot step ${step}: cell ${cell} is ${actual}, model expected ${cells[cell]}`,
+				)
+				assertions += 1
+			}
+		}
+		assert(reverts > 0 && rejected > 0, `snapshot fuzz was vacuous: ${reverts} reverts, ${rejected} rejected reverts`)
+		snapshotSummary = `${SNAPSHOT_STEPS} evm_snapshot/evm_revert ops (${reverts} reverts, ${rejected} stale-id rejections)`
+	}
+
+	// -------------------------------------------------------------------------
+	// 4. Matcher edge-case & adversarial input fuzzing (TRIALS = 600+)
 	// -------------------------------------------------------------------------
 	for (let t = 0; t < TRIALS; t++) {
 		const addrBytes = randomBytes(rng, 20)
@@ -376,5 +494,5 @@ try {
 
 const elapsedMs = (performance.now() - started).toFixed(1)
 console.log(
-	`fuzz OK: 200 stateful EVM checkpoint/revert transitions + 150 RPC snapshot cache/reload ops + ${TRIALS} matcher edge-case trials (${assertions} assertions) passed in ${elapsedMs}ms [seed=0x${SEED.toString(16)}]`,
+	`fuzz OK: 200 stateful EVM checkpoint/revert transitions + 150 RPC snapshot cache/reload ops + ${snapshotSummary} + ${TRIALS} matcher edge-case trials (${assertions} assertions) passed in ${elapsedMs}ms [seed=0x${SEED.toString(16)}]`,
 )

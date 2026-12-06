@@ -1,0 +1,15 @@
+name = "TevmTestVerify"
+defaultTargets = ["TevmTestVerify", "tevm-test-lean-ref"]
+
+# Machine-checked models of @tevm/test-matchers and @tevm/test-node invariants.
+# Core Lean 4 only: no Mathlib, no external dependencies, no network at build time.
+[[lean_lib]]
+name = "TevmTestVerify"
+globs = ["TevmTestVerify.+"]
+
+# Streaming differential-fuzz oracle: `lake exe tevm-test-lean-ref`.
+# scripts/fuzz-differential.mjs pipes operation traces to it and compares the
+# answers with the production TypeScript implementation.
+[[lean_exe]]
+name = "tevm-test-lean-ref"
+root = "TevmTestVerify.Oracle"

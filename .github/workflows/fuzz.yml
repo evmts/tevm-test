@@ -1,0 +1,100 @@
+name: Continuous Fuzzing
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Nightly deep campaign at 03:00 UTC
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      trials:
+        description: 'Trial scale for the stateful and differential fuzzers'
+        required: false
+        default: '2000'
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Stateful, property and Lean differential fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Pull requests and pushes run the default campaign; the nightly and manual runs go deeper.
+      FUZZ_TRIALS: ${{ github.event_name == 'schedule' && '2000' || github.event.inputs.trials || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Stateful snapshot/revert, RPC cache and matcher fuzz (fixed seed)
+        run: pnpm test:fuzz
+
+      - name: Stateful fuzz with a fresh seed
+        run: |
+          SEED=$(( ((RANDOM << 15) | RANDOM) + 1 ))
+          echo "seed=$SEED"
+          if [ -n "$FUZZ_TRIALS" ]; then
+            node scripts/fuzz.mjs --seed "$SEED" --trials "$FUZZ_TRIALS" --snapshot-steps "$FUZZ_TRIALS"
+          else
+            node scripts/fuzz.mjs --seed "$SEED"
+          fi
+
+      - name: Cache-key and cached-transport property fuzz
+        run: pnpm --filter @tevm/test-node exec vitest run src/internal/cacheKey.fuzz.spec.ts
+
+      - name: Install elan and the pinned Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lean toolchain and .lake build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.elan/toolchains
+            verify/lean/.lake
+          key: ${{ runner.os }}-lean-${{ hashFiles('verify/lean/lean-toolchain', 'verify/lean/lakefile.toml', 'verify/lean/**/*.lean') }}
+          restore-keys: |
+            ${{ runner.os }}-lean-
+
+      - name: Build the Lean reference oracle
+        working-directory: verify/lean
+        run: lake build tevm-test-lean-ref
+
+      - name: Differential fuzz (fixed seed)
+        run: pnpm test:fuzz:differential
+
+      - name: Differential fuzz with a fresh seed
+        run: |
+          SEED=$(( ((RANDOM << 15) | RANDOM) + 1 ))
+          echo "seed=$SEED"
+          if [ -n "$FUZZ_TRIALS" ]; then
+            node scripts/fuzz-differential.mjs --seed "$SEED" --trials "$FUZZ_TRIALS"
+          else
+            node scripts/fuzz-differential.mjs --seed "$SEED"
+          fi

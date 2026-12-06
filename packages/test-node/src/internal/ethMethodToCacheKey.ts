@@ -14,7 +14,11 @@ const normalizeLogAddress = (address: Hex | Hex[] | undefined) =>
 
 const normalizeLogTopics = (topics: unknown[] | undefined) =>
 	topics?.map((topic) =>
-		Array.isArray(topic) ? topic.map((item) => (item ? normalizeHex(item as Hex) : item)).sort() : topic,
+		Array.isArray(topic)
+			? topic.map((item) => (item ? normalizeHex(item as Hex) : item)).sort()
+			: typeof topic === 'string'
+				? normalizeHex(topic as Hex)
+				: topic,
 	)
 
 const paramSelectors: {
@@ -23,7 +27,12 @@ const paramSelectors: {
 	eth_chainId: () => [],
 	eth_coinbase: () => [],
 	eth_createAccessList: (req) => [...normalizeTx(req.params[0]), normalizeBlockTag(req.params[1])],
-	eth_estimateGas: (req) => [...normalizeTx(req.params[0]), normalizeBlockTag(req.params[1]), req.params[2]], // overrides have been serialized
+	eth_estimateGas: (req) => [
+		...normalizeTx(req.params[0]),
+		normalizeBlockTag(req.params[1]),
+		req.params[2], // overrides have been serialized
+		...(req.params as readonly unknown[]).slice(3), // block overrides and any later positional params
+	],
 	eth_feeHistory: (req) => [normalizeHex(req.params[0]), normalizeBlockTag(req.params[1]), req.params[2]],
 	eth_getBalance: (req) => [normalizeHex(req.params[0]), normalizeBlockTag(req.params[1])],
 	eth_getBlockByHash: (req) => [normalizeHex(req.params[0]), req.params[1]],

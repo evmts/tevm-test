@@ -9,3 +9,8 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Verification and metrics build output
+.lake/
+__pycache__/
+.uphill/

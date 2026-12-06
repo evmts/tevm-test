@@ -1,0 +1,80 @@
+# .agents/uphill/uphill.yaml — Continuous metrics and hill climbing for evmts/tevm-test.
+# Scripts run from the repository root and append metric lines to $UPHILL_METRICS.
+
+verification:
+  title: Formal Verification
+  description: Lean 4 and SMT-LIB2 proofs of matcher soundness, snapshot fidelity and cache-key safety, with source drift pins.
+  run: bun .agents/uphill/metrics/verification.ts
+  # Every Lean 4 file in verify/lean/ must be free of sorry, admit, axiom and native_decide.
+  lean-no-sorry:
+    description: Never commit sorry, admit, axiom or native_decide in verify/lean/**/*.lean; close every proof.
+    weight: 2
+  # Count of proven Lean 4 theorems in verify/lean/.
+  lean-theorems:
+    description: Expand Lean 4 theorem coverage in verify/lean/ for matchers, snapshot semantics and the RPC cache.
+    better: higher
+    poor: 20
+  # Count of SMT-LIB2 theorem files in verify/smt/proofs/ (vacuity companions excluded).
+  smt-proofs:
+    description: Add SMT-LIB2 proofs in verify/smt/proofs/ for character-level, arithmetic and state-machine invariants.
+    better: higher
+    poor: 8
+  # Count of production source spans and dependency versions pinned in verify/smt/model_pins.json.
+  smt-source-pins:
+    description: Pin every modeled TypeScript function and dependency version in verify/smt/model_pins.json.
+    better: higher
+    poor: 8
+
+safety:
+  title: Safety Audit
+  description: SAFETY.md registry coverage and type-system escapes in production TypeScript.
+  run: bun .agents/uphill/metrics/safety.ts
+  # Every production file with a tracked operation must be registered in SAFETY.md.
+  audit-registered:
+    description: Register every production file that touches the filesystem, network, environment or errors in SAFETY.md.
+    weight: 2
+  # Production code must not defer work with TODO, FIXME, XXX or HACK markers.
+  no-todo-markers:
+    description: Resolve TODO, FIXME, XXX and HACK markers in production packages/*/src instead of deferring work.
+  # Count of `as any`, `as unknown as`, @ts-expect-error and @ts-ignore in production code.
+  type-escapes:
+    description: Remove as any, as unknown as, @ts-expect-error and @ts-ignore from production packages/*/src.
+    poor: 20
+
+tests:
+  title: Tests & Fuzzing
+  description: Spec coverage, fuzz targets and skipped tests across the packages.
+  run: bun .agents/uphill/metrics/tests.ts
+  # Share (%) of production modules with a colocated or integration spec.
+  spec-coverage:
+    description: Give every production module in packages/*/src a colocated spec or an integration spec.
+    better: higher
+    poor: 50
+    weight: 1.5
+  # Count of fuzz targets (scripts/fuzz*.mjs and *.fuzz.spec.ts).
+  fuzz-targets:
+    description: Add fuzz and property targets for matchers, the snapshot cache and snapshot/revert semantics.
+    better: higher
+    poor: 2
+  # Count of skipped and todo tests.
+  skipped-tests:
+    description: Re-enable or delete it.skip, describe.skip and it.todo tests.
+    poor: 30
+
+footprint:
+  title: Footprint
+  description: Source file size limits that keep the test libraries auditable.
+  run: bun .agents/uphill/metrics/footprint.ts
+  # Line count per production TypeScript file.
+  file-lines:
+    description: Keep production TypeScript files focused and under 350 lines.
+    poor: 600
+
+documentation:
+  title: Documentation
+  description: Link integrity of the root Markdown files.
+  run: bun .agents/uphill/metrics/documentation.ts
+  # Every relative link in a root Markdown file must resolve to a file in the repository.
+  broken-links:
+    description: Fix broken relative links in README.md, AGENTS.md and SAFETY.md.
+    weight: 2

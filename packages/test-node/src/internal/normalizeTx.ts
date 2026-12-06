@@ -7,7 +7,7 @@ import { normalizeHex } from './normalizeHex.js'
  * from the transaction and normalizes them to ensure cache hits regardless of
  * case differences without colliding across fields.
  *
- * @param tx - The transaction request to normalize, including optional chainId
+ * @param tx - The transaction request to normalize, including optional chainId and the `input` calldata alias
  * @returns An array of field labels and normalized hex strings representing the transaction fields
  *
  * @example
@@ -23,7 +23,9 @@ import { normalizeHex } from './normalizeHex.js'
  * // Returns: ['chainId', '0x1', 'from', '0xabc...', 'to', '0xdef...', 'value', '0x1234']
  * ```
  */
-export const normalizeTx = (tx: ExactPartial<RpcTransactionRequest> & { chainId?: Hex | undefined }) => [
+export const normalizeTx = (
+	tx: ExactPartial<RpcTransactionRequest> & { chainId?: Hex | undefined; input?: Hex | undefined },
+) => [
 	...(tx.accessList?.map(({ address, storageKeys }) => [
 		'accessList',
 		normalizeHex(address),
@@ -41,6 +43,9 @@ export const normalizeTx = (tx: ExactPartial<RpcTransactionRequest> & { chainId?
 	...(tx.from ? ['from', normalizeHex(tx.from)] : []),
 	...(tx.gas ? ['gas', normalizeHex(tx.gas)] : []),
 	...(tx.gasPrice ? ['gasPrice', normalizeHex(tx.gasPrice)] : []),
+	// `input` is the execution-client alias of `data`; without it two calls that differ
+	// only in `input` calldata shared one cache key.
+	...(tx.input ? ['input', normalizeHex(tx.input)] : []),
 	...(tx.maxFeePerBlobGas ? ['maxFeePerBlobGas', normalizeHex(tx.maxFeePerBlobGas)] : []),
 	...(tx.maxFeePerGas ? ['maxFeePerGas', normalizeHex(tx.maxFeePerGas)] : []),
 	...(tx.maxPriorityFeePerGas ? ['maxPriorityFeePerGas', normalizeHex(tx.maxPriorityFeePerGas)] : []),

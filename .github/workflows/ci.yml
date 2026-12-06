@@ -33,6 +33,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Safety audit, Lean hygiene and SMT source pins (zero drift)
+        run: |
+          python3 scripts/check-safety-audit.py
+          python3 scripts/check-lean-hygiene.py
+          python3 verify/smt/run_smt_suite.py --check
+
       - name: Typecheck
         run: pnpm typecheck
 

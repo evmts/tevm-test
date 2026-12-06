@@ -1,13 +1,19 @@
-import { type RpcUserOperation } from 'viem'
+import { type Hex, type RpcUserOperation } from 'viem'
 import { normalizeHex } from './normalizeHex.js'
 
 /**
- * Normalizes an ERC-4337 user operation to a consistent array of lowercase hex strings
- * for cache key generation. Supports both v0.6 and v0.7+ user operation formats,
- * including EIP-7702 authorization fields.
+ * Normalizes an ERC-4337 user operation to a consistent array of field labels and
+ * lowercase hex strings for cache key generation. Supports both v0.6 and v0.7+ user
+ * operation formats, including EIP-7702 authorization fields.
+ *
+ * Every value is preceded by its field name. Without the labels, two user operations
+ * that carry the same value in different optional fields (for example `factory` vs
+ * `paymaster`) produced the same cache key, so one replayed the other's response.
+ * Injectivity of the labeled encoding is proved in
+ * `verify/lean/TevmTestVerify/CacheKey.lean` (`encode_injective`).
  *
  * @param userOp - The user operation to normalize (supports v0.6 and v0.7+ formats)
- * @returns An array of normalized hex strings representing the user operation fields
+ * @returns An array of field labels and normalized hex strings representing the user operation fields
  *
  * @example
  * ```typescript
@@ -27,48 +33,50 @@ import { normalizeHex } from './normalizeHex.js'
  * })
  * ```
  */
+const field = (label: string, value: Hex | null | undefined) => (value ? [label, normalizeHex(value)] : [])
+
 export const normalizeUserOperation = (userOp: RpcUserOperation) => [
 	// Authorization handling (SignedAuthorization)
 	...(userOp.authorization
 		? [
-				...(userOp.authorization.address ? [normalizeHex(userOp.authorization.address)] : []),
-				...(userOp.authorization.chainId ? [normalizeHex(userOp.authorization.chainId)] : []),
-				...(userOp.authorization.nonce ? [normalizeHex(userOp.authorization.nonce)] : []),
-				...(userOp.authorization.r ? [normalizeHex(userOp.authorization.r)] : []),
-				...(userOp.authorization.s ? [normalizeHex(userOp.authorization.s)] : []),
-				...(userOp.authorization.v ? [userOp.authorization.v] : []),
-				...(userOp.authorization.yParity ? [normalizeHex(userOp.authorization.yParity)] : []),
+				...field('authorization.address', userOp.authorization.address),
+				...field('authorization.chainId', userOp.authorization.chainId),
+				...field('authorization.nonce', userOp.authorization.nonce),
+				...field('authorization.r', userOp.authorization.r),
+				...field('authorization.s', userOp.authorization.s),
+				...(userOp.authorization.v ? ['authorization.v', userOp.authorization.v] : []),
+				...field('authorization.yParity', userOp.authorization.yParity),
 			]
 		: []),
 	// EIP-7702 authorization handling (RpcAuthorization)
 	...(userOp.eip7702Auth
 		? [
-				...(userOp.eip7702Auth.address ? [normalizeHex(userOp.eip7702Auth.address)] : []),
-				...(userOp.eip7702Auth.chainId ? [normalizeHex(userOp.eip7702Auth.chainId)] : []),
-				...(userOp.eip7702Auth.nonce ? [normalizeHex(userOp.eip7702Auth.nonce)] : []),
-				...(userOp.eip7702Auth.r ? [normalizeHex(userOp.eip7702Auth.r)] : []),
-				...(userOp.eip7702Auth.s ? [normalizeHex(userOp.eip7702Auth.s)] : []),
-				...(userOp.eip7702Auth.yParity ? [normalizeHex(userOp.eip7702Auth.yParity)] : []),
+				...field('eip7702Auth.address', userOp.eip7702Auth.address),
+				...field('eip7702Auth.chainId', userOp.eip7702Auth.chainId),
+				...field('eip7702Auth.nonce', userOp.eip7702Auth.nonce),
+				...field('eip7702Auth.r', userOp.eip7702Auth.r),
+				...field('eip7702Auth.s', userOp.eip7702Auth.s),
+				...field('eip7702Auth.yParity', userOp.eip7702Auth.yParity),
 			]
 		: []),
 	// Required fields (common across all versions)
-	...(userOp.callData ? [normalizeHex(userOp.callData)] : []),
-	...(userOp.callGasLimit ? [normalizeHex(userOp.callGasLimit)] : []),
-	...(userOp.maxFeePerGas ? [normalizeHex(userOp.maxFeePerGas)] : []),
-	...(userOp.maxPriorityFeePerGas ? [normalizeHex(userOp.maxPriorityFeePerGas)] : []),
-	...(userOp.nonce ? [normalizeHex(userOp.nonce)] : []),
-	...(userOp.preVerificationGas ? [normalizeHex(userOp.preVerificationGas)] : []),
-	...(userOp.sender ? [normalizeHex(userOp.sender)] : []),
-	...(userOp.signature ? [normalizeHex(userOp.signature)] : []),
-	...(userOp.verificationGasLimit ? [normalizeHex(userOp.verificationGasLimit)] : []),
+	...field('callData', userOp.callData),
+	...field('callGasLimit', userOp.callGasLimit),
+	...field('maxFeePerGas', userOp.maxFeePerGas),
+	...field('maxPriorityFeePerGas', userOp.maxPriorityFeePerGas),
+	...field('nonce', userOp.nonce),
+	...field('preVerificationGas', userOp.preVerificationGas),
+	...field('sender', userOp.sender),
+	...field('signature', userOp.signature),
+	...field('verificationGasLimit', userOp.verificationGasLimit),
 	// Version 0.6 specific fields
-	...(userOp.initCode ? [normalizeHex(userOp.initCode)] : []),
-	...(userOp.paymasterAndData ? [normalizeHex(userOp.paymasterAndData)] : []),
+	...field('initCode', userOp.initCode),
+	...field('paymasterAndData', userOp.paymasterAndData),
 	// Version 0.7+ specific fields
-	...(userOp.factory ? [normalizeHex(userOp.factory)] : []),
-	...(userOp.factoryData ? [normalizeHex(userOp.factoryData)] : []),
-	...(userOp.paymaster ? [normalizeHex(userOp.paymaster)] : []),
-	...(userOp.paymasterData ? [normalizeHex(userOp.paymasterData)] : []),
-	...(userOp.paymasterPostOpGasLimit ? [normalizeHex(userOp.paymasterPostOpGasLimit)] : []),
-	...(userOp.paymasterVerificationGasLimit ? [normalizeHex(userOp.paymasterVerificationGasLimit)] : []),
+	...field('factory', userOp.factory),
+	...field('factoryData', userOp.factoryData),
+	...field('paymaster', userOp.paymaster),
+	...field('paymasterData', userOp.paymasterData),
+	...field('paymasterPostOpGasLimit', userOp.paymasterPostOpGasLimit),
+	...field('paymasterVerificationGasLimit', userOp.paymasterVerificationGasLimit),
 ]

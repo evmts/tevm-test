@@ -328,4 +328,13 @@ describe('toChangeBalance', () => {
 			}
 		})
 	})
+
+	// Regression: a failed prestate trace used to surface as a TypeError on an undefined trace.
+	it('should surface the tracer error when the transaction cannot be traced', async () => {
+		const unknownHash = `0x${'ab'.repeat(32)}` as const
+
+		await expect(async () => {
+			await expect(unknownHash).toChangeBalance(node, sender, 0n)
+		}).rejects.toThrow('Error tracing transaction to retrieve balance changes')
+	})
 })

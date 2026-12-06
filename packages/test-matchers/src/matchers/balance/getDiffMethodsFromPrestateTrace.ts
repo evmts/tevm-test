@@ -26,6 +26,9 @@ export const getDiffMethodsFromPrestateTrace = async (
 		id: 1,
 	})
 
+	// Fail with the tracer's own error instead of a TypeError on an undefined trace below.
+	if (res.error) throw new Error('Error tracing transaction to retrieve balance changes', { cause: res.error })
+
 	const prestateTrace = res.result as PrestateTraceResult<true>
 
 	return {
