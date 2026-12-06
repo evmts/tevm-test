@@ -88,10 +88,14 @@ pnpm install
 pnpm lint
 pnpm typecheck
 pnpm build
-pnpm test       # unit, property (fast-check), and integration suites
-pnpm test:e2e   # imports the built dist packages like a consumer; run after build
-pnpm bench      # vitest bench for matcher hot paths and transaction matchers
+pnpm test          # unit, property (fast-check), and integration suites
+pnpm test:e2e      # imports the built dist packages like a consumer; run after build
+pnpm test:fuzz     # 600-trial stateful EVM snapshot/revert + RPC cache + matcher edge-case fuzzer
+pnpm bench         # reproducible warmup + p50/p95/p99/ops/s matcher & snapshot-node benchmarks (-- --smoke for CI)
+pnpm bench:vitest  # vitest bench for matcher hot paths and transaction matchers
 ```
+
+See [`AGENTS.md`](./AGENTS.md) for maintainer invariants, snapshot fidelity rules, and `jj` workflow conventions.
 
 `@tevm/test-matchers` and `@tevm/test-node` are ESM-only in practice: they import
 Vitest, which has no loadable CommonJS entry.

@@ -47,5 +47,8 @@ jobs:
       - name: E2E (built packages)
         run: pnpm test:e2e
 
+      - name: Fuzz
+        run: pnpm test:fuzz
+
       - name: Bench
-        run: pnpm bench
+        run: pnpm bench -- --smoke && pnpm bench:vitest

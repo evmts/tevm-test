@@ -19,7 +19,9 @@
 		"release:version": "changeset version && pnpm install --lockfile-only",
 		"test": "pnpm -r --if-present run test",
 		"test:e2e": "pnpm --filter @tevm/test-matchers-integration test:e2e",
-		"bench": "pnpm -r --if-present run bench",
+		"test:fuzz": "node scripts/fuzz.mjs && pnpm --filter @tevm/test-matchers exec vitest run src/matchers/utils/utils.fuzz.spec.ts",
+		"bench": "node bench/run.mjs",
+		"bench:vitest": "pnpm -r --if-present run bench",
 		"typecheck": "pnpm -r --if-present run typecheck",
 		"docs:dev": "pnpm --filter @tevm/test-docs dev",
 		"docs:build": "pnpm --filter @tevm/test-docs build"
