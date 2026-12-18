@@ -66,7 +66,7 @@
 ;;   | 		},
 ;;   | 	}
 ;;   | }
-;; --- pnpm-lock.yaml (viem resolved to 2.49.3)
+;; --- pnpm-lock.yaml (viem resolved to 2.58.14)
 ;; ==========================================================================
 (set-info :smt-lib-version 2.6)
 (set-info :status unsat)
@@ -74,7 +74,7 @@
 
 (declare-const n Int)
 (declare-const s Int)
-; viem trim: data = data.slice(sliceLength); data.length % 2 === 1 ? '0' + data : data
+; viem trim (left): data = data.slice(count); data.length % 2 === 1 ? '0' + data : data
 (define-fun kept () Int (- n s))
 (define-fun out () Int (+ kept (mod kept 2)))
 

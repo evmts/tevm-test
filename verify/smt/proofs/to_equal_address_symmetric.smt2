@@ -43,7 +43,7 @@
 ;;   | 		},
 ;;   | 	}
 ;;   | }
-;; --- pnpm-lock.yaml (viem resolved to 2.49.3)
+;; --- pnpm-lock.yaml (viem resolved to 2.58.14)
 ;; ==========================================================================
 (set-info :smt-lib-version 2.6)
 (set-info :status unsat)

@@ -17,7 +17,7 @@
 ;;   | 		(typeof param === 'object' && 'blockNumber' in param && param.blockNumber !== undefined) ||
 ;;   | 		isHex(param) ||
 ;;   | 		param === 'earliest')
-;; --- pnpm-lock.yaml (viem resolved to 2.49.3)
+;; --- pnpm-lock.yaml (viem resolved to 2.58.14)
 ;; ==========================================================================
 (set-info :smt-lib-version 2.6)
 (set-info :status unsat)

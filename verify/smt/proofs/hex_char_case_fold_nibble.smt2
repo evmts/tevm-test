@@ -102,7 +102,7 @@
 ;;   | }
 ;; --- packages/test-node/src/internal/normalizeHex.ts (normalizeHex)
 ;;   | export const normalizeHex = (hex: Hex | null | undefined) => hex?.toLowerCase() ?? '0x'
-;; --- pnpm-lock.yaml (viem resolved to 2.49.3)
+;; --- pnpm-lock.yaml (viem resolved to 2.58.14)
 ;; ==========================================================================
 (set-info :smt-lib-version 2.6)
 (set-info :status unsat)
