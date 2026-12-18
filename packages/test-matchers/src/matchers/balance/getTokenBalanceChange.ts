@@ -1,7 +1,6 @@
 import { anvilSetStorageAtJsonRpcProcedure, contractHandler, type PrestateTraceResult } from '@tevm/actions'
 import { ERC20 } from '@tevm/contract'
 import type { TevmNode } from '@tevm/node'
-import { isEqual } from 'ox/Hex'
 import { type Address, type Hex, hexToBigInt, numberToHex } from 'viem'
 
 /**
@@ -41,8 +40,8 @@ export const getTokenBalanceChange = async (
 
 		// For each storage slot that was accessed
 		for (const [slot, currentValue] of Object.entries(traceData.storage)) {
-			// Skip early if the value is not the encoded current balance
-			if (!isEqual(currentValue, numberToHex(currentBalance))) continue
+			// A trace can use a quantity such as 0x3e8 or a padded storage word for the same balance.
+			if ((currentValue === '0x' ? 0n : hexToBigInt(currentValue)) !== currentBalance) continue
 
 			try {
 				// Set to a different value to see if it affects the balance
