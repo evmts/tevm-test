@@ -19,15 +19,15 @@ const randomCase = (hex: string, flips: boolean[]) =>
 	`0x${[...hex.slice(2)].map((c, i) => (flips[i % flips.length] ? c.toUpperCase() : c.toLowerCase())).join('')}`
 
 describe('toBeAddress (property)', () => {
-	it('accepts every checksummed 20-byte address', () => {
-		fc.assert(
+	it('accepts every checksummed 20-byte address', async () => {
+		await fc.assert(
 			fc.property(bytes20, (b) => toBeAddress(getAddress(bytesToHex(b))).pass),
 			runs,
 		)
 	})
 
-	it('accepts any casing when strict is false', () => {
-		fc.assert(
+	it('accepts any casing when strict is false', async () => {
+		await fc.assert(
 			fc.property(
 				bytes20,
 				fc.array(fc.boolean(), { minLength: 1 }),
@@ -37,8 +37,8 @@ describe('toBeAddress (property)', () => {
 		)
 	})
 
-	it('rejects hex of any length other than 20 bytes', () => {
-		fc.assert(
+	it('rejects hex of any length other than 20 bytes', async () => {
+		await fc.assert(
 			fc.property(
 				anyBytes.filter((b) => b.length !== 20),
 				(b) => !toBeAddress(bytesToHex(b), { strict: false }).pass,
@@ -47,8 +47,8 @@ describe('toBeAddress (property)', () => {
 		)
 	})
 
-	it('rejects non-string values', () => {
-		fc.assert(
+	it('rejects non-string values', async () => {
+		await fc.assert(
 			fc.property(
 				fc.anything().filter((v) => typeof v !== 'string'),
 				(v) => !toBeAddress(v).pass,
@@ -59,8 +59,8 @@ describe('toBeAddress (property)', () => {
 })
 
 describe('toEqualAddress (property)', () => {
-	it('treats every casing of the same address as equal', () => {
-		fc.assert(
+	it('treats every casing of the same address as equal', async () => {
+		await fc.assert(
 			fc.property(bytes20, fc.array(fc.boolean(), { minLength: 1 }), (b, flips) => {
 				const hex = bytesToHex(b)
 				return toEqualAddress(randomCase(hex, flips), getAddress(hex)).pass
@@ -69,8 +69,8 @@ describe('toEqualAddress (property)', () => {
 		)
 	})
 
-	it('agrees with byte equality and is symmetric', () => {
-		fc.assert(
+	it('agrees with byte equality and is symmetric', async () => {
+		await fc.assert(
 			fc.property(bytes20, bytes20, (a, b) => {
 				const ha = bytesToHex(a)
 				const hb = bytesToHex(b)
@@ -83,8 +83,8 @@ describe('toEqualAddress (property)', () => {
 })
 
 describe('toBeHex (property)', () => {
-	it('accepts every byte string and checks its size', () => {
-		fc.assert(
+	it('accepts every byte string and checks its size', async () => {
+		await fc.assert(
 			fc.property(anyBytes, fc.nat({ max: 64 }), (b, size) => {
 				const hex = bytesToHex(b)
 				return toBeHex(hex).pass && toBeHex(hex, { size }).pass === (size === b.length)
@@ -93,8 +93,8 @@ describe('toBeHex (property)', () => {
 		)
 	})
 
-	it('rejects strings that are not 0x-prefixed hex', () => {
-		fc.assert(
+	it('rejects strings that are not 0x-prefixed hex', async () => {
+		await fc.assert(
 			fc.property(nonHexString, (s) => !toBeHex(s).pass),
 			runs,
 		)
@@ -102,8 +102,8 @@ describe('toBeHex (property)', () => {
 })
 
 describe('toEqualHex (property)', () => {
-	it('ignores leading zero padding by default', () => {
-		fc.assert(
+	it('ignores leading zero padding by default', async () => {
+		await fc.assert(
 			fc.property(fc.uint8Array({ minLength: 1, maxLength: 32 }), fc.nat({ max: 32 }), (b, extra) => {
 				const hex = bytesToHex(b)
 				const padded = padHex(hex, { size: b.length + extra })
@@ -113,8 +113,8 @@ describe('toEqualHex (property)', () => {
 		)
 	})
 
-	it('matches exact comparison to case-insensitive string equality', () => {
-		fc.assert(
+	it('matches exact comparison to case-insensitive string equality', async () => {
+		await fc.assert(
 			fc.property(anyBytes, anyBytes, fc.array(fc.boolean(), { minLength: 1 }), (a, b, flips) => {
 				const ha = bytesToHex(a)
 				const hb = bytesToHex(b)
@@ -127,8 +127,8 @@ describe('toEqualHex (property)', () => {
 		)
 	})
 
-	it('agrees with numeric equality for normalized comparison', () => {
-		fc.assert(
+	it('agrees with numeric equality for normalized comparison', async () => {
+		await fc.assert(
 			fc.property(
 				fc.bigInt({ min: 0n, max: 2n ** 256n - 1n }),
 				fc.bigInt({ min: 0n, max: 2n ** 256n - 1n }),
@@ -142,8 +142,8 @@ describe('toEqualHex (property)', () => {
 		)
 	})
 
-	it('rejects non-hex input on either side', () => {
-		fc.assert(
+	it('rejects non-hex input on either side', async () => {
+		await fc.assert(
 			fc.property(
 				nonHexString,
 				anyBytes,
@@ -155,30 +155,30 @@ describe('toEqualHex (property)', () => {
 })
 
 describe('deepEqual (property)', () => {
-	it('is reflexive on structural clones', () => {
-		fc.assert(
+	it('is reflexive on structural clones', async () => {
+		await fc.assert(
 			fc.property(fc.jsonValue(), (v) => deepEqual(v, structuredClone(v))),
 			runs,
 		)
 	})
 
-	it('agrees with node:util isDeepStrictEqual on JSON values', () => {
-		fc.assert(
+	it('agrees with node:util isDeepStrictEqual on JSON values', async () => {
+		await fc.assert(
 			fc.property(fc.jsonValue(), fc.jsonValue(), (a, b) => deepEqual(a, b) === isDeepStrictEqual(a, b)),
 			runs,
 		)
 	})
 
-	it('treats bigints by value', () => {
-		fc.assert(
+	it('treats bigints by value', async () => {
+		await fc.assert(
 			fc.property(fc.bigInt(), fc.bigInt(), (a, b) => deepEqual({ a: [a] }, { a: [b] }) === (a === b)),
 			runs,
 		)
 	})
 })
 
-it('has expect integration for generated addresses', () => {
-	fc.assert(
+it('has expect integration for generated addresses', async () => {
+	await fc.assert(
 		fc.property(bytes20, (b) => {
 			expect(bytesToHex(b)).toEqualAddress(getAddress(bytesToHex(b)))
 		}),
