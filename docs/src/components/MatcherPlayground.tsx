@@ -44,7 +44,7 @@ function runToBeAddress(received: string, strict: boolean): Result {
 	const kind = strict ? 'valid Ethereum address (checksummed)' : 'valid Ethereum address'
 	return {
 		pass,
-		message: pass ? `Expected ${received} not to be a ${kind}` : `Expected ${received} to be a ${kind}`,
+		message: pass ? `Received a ${kind}.` : `Expected ${received} to be a ${kind}`,
 	}
 }
 
@@ -53,7 +53,7 @@ function runToBeHex(received: string, strict: boolean, size: number | undefined)
 	const receivedSize = (received.length - 2) / 2
 	const isValidSize = size === undefined || receivedSize === size
 	const pass = isValidHex && isValidSize
-	if (pass) return { pass, message: `Expected ${received} not to be a valid hex string` }
+	if (pass) return { pass, message: 'Hex value matches the selected options.' }
 	if (!received.startsWith('0x')) return { pass, message: `Expected ${received} to start with "0x"` }
 	if (!isValidHex)
 		return { pass, message: `Expected ${received} to contain only hex characters (0-9, a-f, A-F) after "0x"` }
@@ -69,7 +69,7 @@ function runToEqualAddress(received: string, expected: string): Result {
 		getAddress(received)
 		getAddress(expected)
 		const pass = isAddressEqual(received, expected)
-		return { pass, message: pass ? 'Expected addresses not to be equal' : 'Expected addresses to be equal' }
+		return { pass, message: pass ? 'Both values refer to the same address.' : 'Expected addresses to be equal' }
 	} catch {
 		return { pass: false, message: 'Expected addresses to be equal' }
 	}
@@ -91,7 +91,7 @@ function runToEqualHex(received: string, expected: string, exact: boolean): Resu
 	return {
 		pass,
 		message: pass
-			? 'Expected hex strings not to be equal'
+			? 'The hex values match.'
 			: `Expected hex strings to be equal${exact ? ' (exact match)' : ' (normalized comparison)'}`,
 	}
 }
@@ -113,6 +113,8 @@ export function MatcherPlayground() {
 	const [strict, setStrict] = React.useState(true)
 	const [exact, setExact] = React.useState(false)
 	const [size, setSize] = React.useState('')
+	const parsed = size.trim() ? Number(size) : undefined
+	const invalidSize = parsed !== undefined && (!Number.isSafeInteger(parsed) || parsed < 0)
 
 	const needsExpected = matchers[matcher].expected
 
@@ -127,28 +129,31 @@ export function MatcherPlayground() {
 			case 'toBeAddress':
 				return runToBeAddress(received, strict)
 			case 'toBeHex': {
-				const parsed = Number.parseInt(size, 10)
-				return runToBeHex(received, strict, Number.isNaN(parsed) || size.trim() === '' ? undefined : parsed)
+				if (invalidSize) {
+					return { pass: false, message: 'Enter a non-negative whole number of bytes.' }
+				}
+				return runToBeHex(received, strict, parsed)
 			}
 			case 'toEqualAddress':
 				return runToEqualAddress(received, expected)
 			case 'toEqualHex':
 				return runToEqualHex(received, expected, exact)
 		}
-	}, [matcher, received, expected, strict, exact, size])
+	}, [matcher, received, expected, strict, exact, invalidSize, parsed])
 
+	const hexOptions = [!strict && 'strict: false', parsed !== undefined && !invalidSize && `size: ${parsed}`].filter(Boolean).join(', ')
 	const args =
 		matcher === 'toBeAddress'
 			? strict
 				? ''
 				: '{ strict: false }'
 			: matcher === 'toBeHex'
-				? size.trim()
-					? `{ size: ${size.trim()} }`
+				? hexOptions
+					? `{ ${hexOptions} }`
 					: ''
 				: matcher === 'toEqualAddress'
-					? `'${expected}'`
-					: `'${expected}'${exact ? ', { exact: true }' : ''}`
+					? JSON.stringify(expected)
+					: `${JSON.stringify(expected)}${exact ? ', { exact: true }' : ''}`
 
 	return (
 		<div className="tevm-playground">
@@ -219,6 +224,8 @@ export function MatcherPlayground() {
 								className="tevm-playground-input"
 								onChange={(e) => setSize(e.target.value)}
 								placeholder="e.g. 32"
+								inputMode="numeric"
+								aria-invalid={invalidSize}
 								style={{ width: '6rem', marginLeft: '0.25rem' }}
 								value={size}
 							/>
@@ -230,7 +237,7 @@ export function MatcherPlayground() {
 							exact
 						</label>
 					)}
-					<span style={{ fontSize: '0.8125rem', color: 'var(--text-color-muted)' }}>
+					<span style={{ fontSize: '0.8125rem', color: 'var(--vocs-text-color-muted)' }}>
 						{matchers[matcher].description}
 					</span>
 				</div>
@@ -240,7 +247,11 @@ export function MatcherPlayground() {
 					<span className="tevm-playground-matcher">{matchers[matcher].label}</span>({args})
 				</div>
 
-				<div className={result.pass ? 'tevm-playground-result tevm-playground-result-pass' : 'tevm-playground-result tevm-playground-result-fail'}>
+				<div
+					aria-live="polite"
+					aria-atomic="true"
+					className={result.pass ? 'tevm-playground-result tevm-playground-result-pass' : 'tevm-playground-result tevm-playground-result-fail'}
+				>
 					<span className="tevm-playground-badge">{result.pass ? 'PASS' : 'FAIL'}</span>
 					<span className="tevm-playground-message">{result.message}</span>
 				</div>

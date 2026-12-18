@@ -59,26 +59,15 @@ No RPC endpoint, no anvil process, no separate assertion language.
 <div className="tevm-features">
   <div className="tevm-feature">
     <p className="tevm-feature-title">Balance deltas</p>
-    <p className="tevm-feature-body">
-      <code>toChangeBalance</code> replays your transaction under a <code>prestateTracer</code> and diffs the
-      pre/post state, so you get exact wei deltas including gas — and the same works for ERC20 balances, where
-      the token's storage slot is discovered automatically rather than hardcoded.
-    </p>
+    <p className="tevm-feature-body"><code>toChangeBalance</code> replays your transaction under a <code>prestateTracer</code> and diffs the pre/post state, so you get exact wei deltas including gas — and the same works for ERC20 balances, where the token's storage slot is discovered automatically rather than hardcoded.</p>
   </div>
   <div className="tevm-feature">
     <p className="tevm-feature-title">Custom errors with arguments</p>
-    <p className="tevm-feature-body">
-      <code>toBeRevertedWithError(client, contract, 'InsufficientBalance').withErrorArgs(50n, 1000n)</code>
-      decodes the revert data against your ABI, with full type inference on the argument tuple.
-    </p>
+    <p className="tevm-feature-body"><code>toBeRevertedWithError(client, contract, 'InsufficientBalance').withErrorArgs(50n, 1000n)</code> decodes the revert data against your ABI, with full type inference on the argument tuple.</p>
   </div>
   <div className="tevm-feature">
     <p className="tevm-feature-title">Forked tests that don't flake</p>
-    <p className="tevm-feature-body">
-      <code>createTestSnapshotNode</code> writes every upstream JSON-RPC response into
-      <code>__rpc_snapshots__/&lt;test file&gt;.snap.json</code> next to your test. Commit it, and CI never
-      touches the network again.
-    </p>
+    <p className="tevm-feature-body"><code>createTestSnapshotNode</code> writes every upstream JSON-RPC response into <code>__rpc_snapshots__/&lt;test file&gt;.snap.json</code> next to your test. Commit it, and CI never touches the network again.</p>
   </div>
 </div>
 
