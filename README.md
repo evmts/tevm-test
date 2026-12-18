@@ -81,7 +81,7 @@ pnpm docs:build
 
 ## Development
 
-This repository requires Node 24 or later and pnpm 9.
+This repository requires Node 26 or later and pnpm 12.
 
 ```sh
 pnpm install

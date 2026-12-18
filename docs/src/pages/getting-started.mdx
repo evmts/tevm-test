@@ -7,7 +7,7 @@ description: Install the Tevm test packages, wire them into Vitest, and write yo
 
 ## Requirements
 
-- **Node 24 or later.** All three packages declare `"engines": { "node": ">=24" }`.
+- **Node.js 26.15.1.** All three packages also support patched Node.js 24 releases starting at 24.24.0.
 - **Vitest 4.** The matchers register themselves through `expect.extend` and augment Vitest's
   `Assertion` interface.
 - **viem 2.** `viem` is a peer dependency of `@tevm/test-matchers`.

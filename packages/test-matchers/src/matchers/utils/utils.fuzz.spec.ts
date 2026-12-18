@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { bytesToHex, getAddress, padHex } from 'viem'
 import { describe, expect, it } from 'vitest'
 import { deepEqual } from './deepEqual.js'

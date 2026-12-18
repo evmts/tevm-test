@@ -10,19 +10,19 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@tevm/actions": "^1.0.0-rc.151",
+		"@tevm/actions": "^1.0.0-rc.153",
 		"@tevm/common": "^1.0.0-rc.151",
-		"@tevm/contract": "^1.0.0-rc.151",
+		"@tevm/contract": "^1.0.0",
 		"@tevm/memory-client": "^1.0.0-rc.151",
-		"@tevm/node": "^1.0.0-rc.151",
+		"@tevm/node": "^1.0.0-rc.153",
 		"@tevm/test-matchers": "workspace:^",
 		"@tevm/test-node": "workspace:^",
 		"@tevm/test-utils": "workspace:^",
 		"@tevm/utils": "^1.0.0-rc.151",
-		"ox": "^0.14.22",
-		"tevm": "^1.0.0-rc.151",
-		"viem": "^2.49.3",
-		"vitest": "^4.1.6"
+		"ox": "^1.10.7",
+		"tevm": "^1.0.0-rc.153",
+		"viem": "^2.58.14",
+		"vitest": "^5.1.2"
 	},
 	"devDependencies": {
 		"@tevm/tsconfig": "^1.0.0-rc.151"

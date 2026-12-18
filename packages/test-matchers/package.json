@@ -50,7 +50,7 @@
 		"!src/**/*.type-spec.ts"
 	],
 	"engines": {
-		"node": ">=24"
+		"node": "^24.24.0 || ^26.15.1"
 	},
 	"scripts": {
 		"build": "pnpm run clean && pnpm run build:dist && pnpm run build:types",
@@ -65,26 +65,26 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@tevm/actions": "^1.0.0-rc.151",
-		"@tevm/contract": "^1.0.0-rc.151",
+		"@tevm/actions": "^1.0.0-rc.153",
+		"@tevm/contract": "^1.0.0",
 		"@tevm/errors": "^1.0.0-rc.151",
-		"@tevm/node": "^1.0.0-rc.151",
+		"@tevm/node": "^1.0.0-rc.153",
 		"@tevm/utils": "^1.0.0-rc.151",
-		"abitype": "^1.2.4",
-		"ox": "^0.14.22",
-		"viem": "^2.49.3",
-		"vitest": "^4.1.6"
+		"abitype": "^1.3.0",
+		"ox": "^1.10.7",
+		"viem": "^2.58.14",
+		"vitest": "^5.1.2"
 	},
 	"devDependencies": {
 		"@tevm/common": "^1.0.0-rc.151",
 		"@tevm/tsconfig": "^1.0.0-rc.151",
 		"@tevm/tsupconfig": "^1.0.0-rc.151",
-		"fast-check": "^3.23.2",
-		"tevm": "^1.0.0-rc.151"
+		"fast-check": "^5.0.1",
+		"tevm": "^1.0.0-rc.153"
 	},
 	"peerDependencies": {
-		"tevm": "^1.0.0-rc.151",
-		"viem": "^2.49.3"
+		"tevm": "^1.0.0-rc.153",
+		"viem": "^2.58.14"
 	},
 	"publishConfig": {
 		"access": "public",

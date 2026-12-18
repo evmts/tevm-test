@@ -1,3 +1,13 @@
 packages:
   - 'packages/*'
   - 'docs'
+
+allowBuilds:
+  "@biomejs/biome": true
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - ox@1.10.7
+
+patchedDependencies:
+  "@tevm/common@1.0.0-rc.151": "patches/@tevm__common@1.0.0-rc.151.patch"

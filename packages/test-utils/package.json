@@ -48,7 +48,7 @@
 		"types"
 	],
 	"engines": {
-		"node": ">=24"
+		"node": "^24.24.0 || ^26.15.1"
 	},
 	"scripts": {
 		"build": "pnpm run clean && pnpm run build:dist && pnpm run build:types",
@@ -66,9 +66,9 @@
 		"@latticexyz/store": "^2.2.23",
 		"@latticexyz/world": "^2.2.23",
 		"@openzeppelin/contracts": "^5.6.1",
-		"@ponder/utils": "^0.2.18",
+		"@ponder/utils": "^0.3.1",
 		"@tevm/common": "^1.0.0-rc.151",
-		"@tevm/contract": "^1.0.0-rc.151",
+		"@tevm/contract": "^1.0.0",
 		"@tevm/esbuild-plugin": "^1.0.0-rc.151",
 		"@tevm/ts-plugin": "^1.0.0-rc.151"
 	},
@@ -76,12 +76,12 @@
 		"@tevm/memory-client": "^1.0.0-rc.151",
 		"@tevm/tsconfig": "^1.0.0-rc.151",
 		"@tevm/tsupconfig": "^1.0.0-rc.151",
-		"@types/node": "^25.0.0",
-		"viem": "^2.49.3",
-		"vitest": "^4.1.6"
+		"@types/node": "^26.6.12",
+		"viem": "^2.58.14",
+		"vitest": "^5.1.2"
 	},
 	"peerDependencies": {
-		"viem": "^2.49.3"
+		"viem": "^2.58.14"
 	},
 	"publishConfig": {
 		"access": "public",
