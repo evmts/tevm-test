@@ -13,3 +13,10 @@ minimumReleaseAgeExclude:
 
 patchedDependencies:
   "@tevm/common@1.0.0-rc.151": "patches/@tevm__common@1.0.0-rc.151.patch"
+
+# rc.153 imports NoSignerAvailableError from @tevm/errors before it is published.
+overrides:
+  "@tevm/actions@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"
+  "@tevm/node@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"
+  "@tevm/server@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"
+  "tevm@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"

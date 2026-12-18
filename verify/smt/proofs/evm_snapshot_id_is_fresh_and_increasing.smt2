@@ -24,8 +24,8 @@
 ;;   | 	TCommon extends Common & Chain = Common & Chain,
 ;;   | 	TAccountOrAddress extends Account | Address | undefined = undefined,
 ;;   | 	TRpcSchema extends RpcSchema | undefined = TevmRpcSchema,
-;; --- pnpm-lock.yaml (@tevm/node resolved to 1.0.0-rc.153)
-;; --- pnpm-lock.yaml (@tevm/actions resolved to 1.0.0-rc.153)
+;; --- pnpm-lock.yaml (@tevm/node resolved to 1.0.0-rc.151)
+;; --- pnpm-lock.yaml (@tevm/actions resolved to 1.0.0-rc.151)
 ;; ==========================================================================
 (set-info :smt-lib-version 2.6)
 (set-info :status unsat)

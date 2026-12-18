@@ -78,7 +78,7 @@
 		"@tevm/tsupconfig": "^1.0.0-rc.151",
 		"@types/node": "^26.6.12",
 		"viem": "^2.58.14",
-		"vitest": "^5.1.2"
+		"vitest": "^4.1.12"
 	},
 	"peerDependencies": {
 		"viem": "^2.58.14"

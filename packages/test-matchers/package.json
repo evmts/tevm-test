@@ -65,25 +65,25 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@tevm/actions": "^1.0.0-rc.153",
+		"@tevm/actions": "^1.0.0-rc.151",
 		"@tevm/contract": "^1.0.0",
 		"@tevm/errors": "^1.0.0-rc.151",
-		"@tevm/node": "^1.0.0-rc.153",
+		"@tevm/node": "^1.0.0-rc.151",
 		"@tevm/utils": "^1.0.0-rc.151",
 		"abitype": "^1.3.0",
 		"ox": "^1.10.7",
 		"viem": "^2.58.14",
-		"vitest": "^5.1.2"
+		"vitest": "^4.1.12"
 	},
 	"devDependencies": {
 		"@tevm/common": "^1.0.0-rc.151",
 		"@tevm/tsconfig": "^1.0.0-rc.151",
 		"@tevm/tsupconfig": "^1.0.0-rc.151",
 		"fast-check": "^5.0.1",
-		"tevm": "^1.0.0-rc.153"
+		"tevm": "^1.0.0-rc.151"
 	},
 	"peerDependencies": {
-		"tevm": "^1.0.0-rc.153",
+		"tevm": "^1.0.0-rc.151",
 		"viem": "^2.58.14"
 	},
 	"publishConfig": {
