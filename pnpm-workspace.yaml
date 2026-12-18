@@ -4,7 +4,9 @@ packages:
 
 allowBuilds:
   "@biomejs/biome": true
+  es5-ext: false
   esbuild: true
+  vue-demi: false
 
 minimumReleaseAgeExclude:
   - ox@1.10.7
