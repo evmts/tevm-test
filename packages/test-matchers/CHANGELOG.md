@@ -1,5 +1,21 @@
 # @tevm/test-matchers
 
+## 1.0.1
+
+### Patch Changes
+
+- [`8eebe1c`](https://github.com/evmts/tevm-test/commit/8eebe1cf083a7e440372959b00ff46c50f825fa5) Thanks [@roninjin10](https://github.com/roninjin10)! - Fix cache-key collisions and snapshot-file handling in `@tevm/test-node`, and surface tracer errors in the `@tevm/test-matchers` balance matchers.
+  
+  - `eth_estimateUserOperationGas` cache keys now label every user-operation field. Two user operations that carried the same value in different optional fields (for example `factory` and `paymaster`) no longer share a key. Recorded snapshots for this method are re-recorded on the next run.
+  - Transaction cache keys include `input`, the execution-client alias of `data`.
+  - `eth_estimateGas` cache keys include positional params after the state override (block overrides).
+  - String topics in `eth_getLogs` filters are lower-cased, so the same filter in another case hits the cache.
+  - A snapshot file that is not a JSON object is rejected with a descriptive error.
+  - A failed snapshot write removes its temp file.
+  - `toChangeBalance`, `toChangeBalances`, `toChangeTokenBalance` and `toChangeTokenBalances` rethrow a failed prestate trace instead of failing with a `TypeError`.
+
+- [#5](https://github.com/evmts/tevm-test/pull/5) [`551bd5e`](https://github.com/evmts/tevm-test/commit/551bd5ed59be2e55b73de2932ea999486453a5a1) Thanks [@roninjin10](https://github.com/roninjin10)! - Compare traced token balances numerically so that quantities with an odd number of hex digits and padded storage words represent the same balance.
+
 ## 1.0.0
 
 ### Patch Changes
