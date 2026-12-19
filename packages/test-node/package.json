@@ -1,6 +1,6 @@
 {
 	"name": "@tevm/test-node",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Snapshot-aware TEVM test node and JSON-RPC transport.",
 	"keywords": [
 		"tevm",
