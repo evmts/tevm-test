@@ -12,7 +12,7 @@
 	"dependencies": {
 		"@tevm/actions": "^1.0.0-rc.151",
 		"@tevm/common": "^1.0.0-rc.151",
-		"@tevm/contract": "^1.0.0",
+		"@tevm/contract": "^1.0.1",
 		"@tevm/memory-client": "^1.0.0-rc.151",
 		"@tevm/node": "^1.0.0-rc.151",
 		"@tevm/test-matchers": "workspace:^",
