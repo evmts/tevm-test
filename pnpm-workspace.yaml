@@ -10,6 +10,7 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - ox@1.10.7
+  - "@tevm/contract@1.0.1"
 
 patchedDependencies:
   "@tevm/common@1.0.0-rc.151": "patches/@tevm__common@1.0.0-rc.151.patch"
