@@ -13,6 +13,7 @@ import {
 	createTestSnapshotClient,
 	createTestSnapshotNode,
 	createTestSnapshotTransport,
+	loadFixture,
 } from '@tevm/test-node'
 ```
 
@@ -108,6 +109,41 @@ const block = await transport.request({
 })
 await transport.server.stop()
 ```
+
+## `loadFixture`
+
+```ts
+function loadFixture<TClient extends FixtureClient, TValue>(
+  client: TClient,
+  fixture: (client: TClient) => Promise<TValue>,
+): Promise<TValue>
+```
+
+Runs `fixture` once and snapshots the chain. Every later call with the same client and the same function
+reverts to that snapshot — state, blocks, and receipts — and returns the value from the first run.
+
+`FixtureClient` is a `TevmNode` or any client with a `request` function that supports `evm_snapshot` and
+`evm_revert`: a `MemoryClient`, a `TestSnapshotClient`, or a viem client connected to Anvil or Hardhat.
+
+**Throws** if `fixture` is an anonymous function, or if its snapshot no longer exists because the chain was
+reset or reverted to an earlier snapshot.
+
+```ts
+import { createMemoryClient } from '@tevm/memory-client'
+import { loadFixture } from '@tevm/test-node'
+import { SimpleContract } from '@tevm/test-utils'
+
+const client = createMemoryClient()
+
+const deployContract = async () => {
+	const { createdAddress } = await client.tevmDeploy({ ...SimpleContract.deploy(420n), addToBlockchain: true })
+	return SimpleContract.withAddress(createdAddress!)
+}
+
+const contract = await loadFixture(client, deployContract)
+```
+
+→ [Sharing a deployment between tests](/guides/fixtures#sharing-a-deployment-between-tests)
 
 ---
 

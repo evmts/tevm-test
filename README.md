@@ -14,7 +14,7 @@ Full documentation — guides and API reference — is at
 | Package | Purpose |
 | --- | --- |
 | [`@tevm/test-matchers`](./packages/test-matchers) | Vitest matchers for balances, events, reverts, contract calls, and state |
-| [`@tevm/test-node`](./packages/test-node) | A TEVM test node and transport with deterministic JSON-RPC snapshots |
+| [`@tevm/test-node`](./packages/test-node) | A TEVM test node and transport with deterministic JSON-RPC snapshots, and state fixtures shared between tests |
 | [`@tevm/test-utils`](./packages/test-utils) | Reusable contracts, fixtures, transports, and testing helpers |
 
 ## Install
@@ -120,7 +120,7 @@ Every number below was produced by the listed command on Node 26.5.0, Lean 4.35.
 | Property specs | Matcher laws (fast-check) and cache-key laws (seeded) | 16 + 7 properties | `pnpm test:fuzz` |
 | Unit and integration tests | Package behavior, including a regression test for each defect in [`SAFETY.md`](./SAFETY.md) | 610 passed | `pnpm test` |
 | Built-package tests | Consumers can import and use the published `dist/` | 10 passed | `pnpm test:e2e` |
-| Safety audit ([`SAFETY.md`](./SAFETY.md)) | Every filesystem, serialization, environment, error-boundary, network/RPC, state-mutation and type-escape operation is registered with evidence | 49 entries, 112 operations, 38 of 71 production files, 0 drift | `pnpm verify:safety` |
+| Safety audit ([`SAFETY.md`](./SAFETY.md)) | Every filesystem, serialization, environment, error-boundary, network/RPC, state-mutation and type-escape operation is registered with evidence | 52 entries, 120 operations, 39 of 72 production files, 0 drift | `pnpm verify:safety` |
 | Uphill metrics ([`.agents/uphill`](./.agents/uphill)) | Continuous scores with a committed baseline | Verification 96, Safety 86, Tests 76, Footprint 100, Documentation 100 | `bunx uphill` |
 
 Benchmarks (`pnpm bench`: 8 warmup rounds, 40 measured rounds, interleaved, microseconds per operation). The run printed these numbers only after its parity gate passed: 19,000 oracle checks, 0 violations.
