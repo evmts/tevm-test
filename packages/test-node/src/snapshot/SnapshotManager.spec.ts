@@ -1,11 +1,10 @@
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SnapshotManager } from './SnapshotManager.js'
 
 describe('SnapshotManager', () => {
-	const setupSnapshotPath = path.join(__dirname, '__rpc_snapshots__', 'SnapshotManager.spec.ts.snap.json')
 	let manager: SnapshotManager
 	let snapshotDir: string
 	let snapshotPath: string
@@ -18,10 +17,6 @@ describe('SnapshotManager', () => {
 
 	afterEach(async () => {
 		fs.rmSync(snapshotDir, { recursive: true, force: true })
-	})
-
-	afterAll(() => {
-		fs.rmSync(setupSnapshotPath, { force: true })
 	})
 
 	it('should initialize with empty snapshots when no file exists', async () => {

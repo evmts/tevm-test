@@ -21,7 +21,7 @@ describe('eth_createAccessList', () => {
 		})
 
 		await client.saveSnapshots()
-		assertMethodCached('eth_createAccessList', (params) => params[3] === BLOCK_NUMBER)
+		assertMethodCached('eth_createAccessList', (params) => params[6] === BLOCK_NUMBER)
 	})
 
 	it('should NOT create a cache entry with a dynamic block tag', async () => {
@@ -38,6 +38,6 @@ describe('eth_createAccessList', () => {
 		})
 
 		await client.saveSnapshots()
-		assertMethodNotCached('eth_createAccessList', (params) => params[3] === 'latest')
+		assertMethodNotCached('eth_createAccessList', (params) => params[6] === 'latest')
 	})
 })
