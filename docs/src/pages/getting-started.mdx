@@ -32,6 +32,9 @@ Without these overrides, importing `@tevm/test-matchers` fails with
 `SyntaxError: The requested module … does not provide an export named …`. pnpm reads them from
 `pnpm-workspace.yaml`; npm and bun read them from `package.json`.
 
+The pnpm example also allows esbuild’s installation script, which pnpm 12 blocks by default.
+Merge the settings with any existing overrides and build permissions in your project.
+
 :::code-group
 
 ```yaml [pnpm-workspace.yaml]
@@ -41,6 +44,8 @@ overrides:
   '@tevm/node': 1.0.0-rc.151
   '@tevm/server': 1.0.0-rc.151
   tevm: 1.0.0-rc.151
+allowBuilds:
+  esbuild: true
 ```
 
 ```json [package.json]

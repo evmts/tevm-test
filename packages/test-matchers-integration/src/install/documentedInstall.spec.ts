@@ -79,6 +79,11 @@ describe('documented install', () => {
 		expect(documentedOverrides(file)['@ethereumjs/evm']).toBe(locked[0])
 	})
 
+	it('allows the esbuild install script in the pnpm 12 setup', () => {
+		const workspace = /```yaml \[pnpm-workspace\.yaml\]\n([\s\S]*?)```/.exec(gettingStarted)?.[1]
+		expect(workspace).toMatch(/^allowBuilds:\n[ \t]+esbuild: true$/m)
+	})
+
 	it('installs direct dependencies at the version of their override', () => {
 		// npm rejects an override that differs from a direct dependency (EOVERRIDE).
 		const pinned = documentedOverrides('package.json')
