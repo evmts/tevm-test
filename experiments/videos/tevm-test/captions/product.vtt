@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.083
+Say you have a contract that stores a number.
+
+2
+00:00:03.083 --> 00:00:08.750
+Calling set with 100 should emit a ValueSet event carrying 100. Let's prove it in a test.
+
+3
+00:00:08.750 --> 00:00:13.250
+Importing the matcher package adds its assertions to Vitest's expect.
+
+4
+00:00:13.250 --> 00:00:17.542
+Point Vitest at that setup file once, and every test can use them.
+
+5
+00:00:17.542 --> 00:00:22.125
+Create a memory client: an EVM inside your test, with nothing to start.
+
+6
+00:00:22.125 --> 00:00:26.667
+Deploy the sample contract and keep a handle with its address and ABI.
+
+7
+00:00:26.667 --> 00:00:30.375
+Call set with 100 and hand the pending result to expect.
+
+8
+00:00:30.375 --> 00:00:33.375
+toEmit names the event you are looking for.
+
+9
+00:00:33.375 --> 00:00:36.667
+withEventArgs checks the value the event carried.
+
+10
+00:00:36.667 --> 00:00:40.250
+The call runs in the EVM and comes back with its logs.
+
+11
+00:00:40.250 --> 00:00:45.250
+toEmit picks the logs that match, and withEventArgs decodes and compares them.
+
+12
+00:00:45.250 --> 00:00:49.750
+Run the file with Vitest. Both tests pass, and the exit code is zero.
+
+13
+00:00:49.750 --> 00:00:54.125
+A test you have never seen fail proves little. Ask for 200 instead.
+
+14
+00:00:54.125 --> 00:00:58.500
+The event was found, but not with that argument, so the test fails.
+
+15
+00:00:58.500 --> 00:01:02.792
+The diff shows both sides: we expected 200, the contract sent 100.
+
+16
+00:01:02.792 --> 00:01:07.917
+It worked if it passes on the right value, fails on the wrong one, and says why.
+
+17
+00:01:07.917 --> 00:01:13.042
+The same pattern matches by name, checks for silence, or works from a signature.
+
+18
+00:01:13.042 --> 00:01:18.458
+We ran the source at d66ff5d. The build on npm is older, so check its docs as you go.

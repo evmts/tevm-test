@@ -1,0 +1,75 @@
+{
+  "retrieved_at": "2026-12-25T06:00:32Z",
+  "packages": {
+    "@tevm/test-matchers": {
+      "weekly_downloads": 36,
+      "monthly_downloads": 114,
+      "dependents": 0,
+      "dist_tags": {
+        "next": "1.0.0-next.146",
+        "latest": "1.0.0-next.149",
+        "rc": "1.0.0-rc.151"
+      },
+      "version_count": 4,
+      "first_published": "2025-06-03T20:11:21.639Z",
+      "last_published": "2026-05-22T16:41:10.255Z",
+      "last_version": "1.0.0-rc.151",
+      "last_version_repository": "git+https://github.com/evmts/tevm-monorepo.git",
+      "has_stable_1_0_0": false
+    },
+    "@tevm/test-node": {
+      "weekly_downloads": 47,
+      "monthly_downloads": 110,
+      "dependents": 0,
+      "dist_tags": {
+        "next": "1.0.0-next.148",
+        "latest": "1.0.0-next.150",
+        "rc": "1.0.0-rc.151"
+      },
+      "version_count": 4,
+      "first_published": "2025-10-04T11:26:04.808Z",
+      "last_published": "2026-05-22T16:41:15.877Z",
+      "last_version": "1.0.0-rc.151",
+      "last_version_repository": "git+https://github.com/evmts/tevm-monorepo.git",
+      "has_stable_1_0_0": false
+    },
+    "@tevm/test-utils": {
+      "weekly_downloads": 985,
+      "monthly_downloads": 16678,
+      "dependents": 1,
+      "dist_tags": {
+        "next": "1.1.0-next.47",
+        "latest": "1.0.0-next.148",
+        "rc": "1.0.0-rc.151"
+      },
+      "version_count": 49,
+      "first_published": "2024-05-13T15:37:05.716Z",
+      "last_published": "2026-05-22T16:41:30.955Z",
+      "last_version": "1.0.0-rc.151",
+      "last_version_repository": "git+https://github.com/evmts/tevm-monorepo.git",
+      "has_stable_1_0_0": false
+    }
+  },
+  "field": {
+    "prool": {
+      "weekly_downloads": 176950,
+      "monthly_downloads": 739127,
+      "dependents": 9
+    },
+    "@nomicfoundation/hardhat-chai-matchers": {
+      "weekly_downloads": 159329,
+      "monthly_downloads": 705498,
+      "dependents": 87
+    },
+    "@viem/anvil": {
+      "weekly_downloads": 99296,
+      "monthly_downloads": 531029,
+      "dependents": 33
+    },
+    "@nomicfoundation/hardhat-viem-assertions": {
+      "weekly_downloads": 18127,
+      "monthly_downloads": 84906,
+      "dependents": 0
+    }
+  }
+}

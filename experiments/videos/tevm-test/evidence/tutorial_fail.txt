@@ -1,0 +1,38 @@
+RUN  v4.1.12 <package>
+
+ × src/demo/tutorial.spec.ts > SimpleContract > emits ValueSet with the new value 66ms
+   → Expected event ValueSet to be emitted with the specified arguments, but it wasn't found in any of the 1 emitted events
+ ✓ src/demo/tutorial.spec.ts > SimpleContract > stores the new value 41ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  06:04:18
+   Duration  1.48s (transform 206ms, setup 1.07s, import 173ms, tests 108ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/demo/tutorial.spec.ts > SimpleContract > emits ValueSet with the new value
+Error: Expected event ValueSet to be emitted with the specified arguments, but it wasn't found in any of the 1 emitted events
+
+- Expected
++ Received
+
+  [
+-   200n,
++   100n,
+  ]
+
+ ❯ expectResult ../test-matchers/src/chainable/chainable.ts:101:4
+     99|    __expectResult: (isNegated: boolean) => MatcherResult
+    100|   }
+    101|  ).__expectResult(isNegated)
+       |    ^
+    102| }
+    103|
+ ❯ executeMatcherLogic ../test-matchers/src/chainable/chainable.ts:192:2
+ ❯ ../test-matchers/src/chainable/chainable.ts:232:4
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+exit code 1
