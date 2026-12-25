@@ -21,3 +21,5 @@ overrides:
   "@tevm/node@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"
   "@tevm/server@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"
   "tevm@1.0.0-rc.151 || 1.0.0-rc.153": "1.0.0-rc.151"
+  # @evmts/zevm@0.0.0 allows ^10.1.1, but 10.2.0 removed EOFContainer, which @tevm/evm imports.
+  "@ethereumjs/evm@^10.1.1": "10.1.2"

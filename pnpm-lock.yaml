@@ -186,6 +186,7 @@ overrides:
   '@tevm/node@1.0.0-rc.151 || 1.0.0-rc.153': 1.0.0-rc.151
   '@tevm/server@1.0.0-rc.151 || 1.0.0-rc.153': 1.0.0-rc.151
   tevm@1.0.0-rc.151 || 1.0.0-rc.153: 1.0.0-rc.151
+  '@ethereumjs/evm@^10.1.1': 10.1.2
 
 patchedDependencies:
   '@tevm/common@1.0.0-rc.151': 105ad781c803a7965a5b3196f745649e60285a05ee1fdacd3ce55ec5c1ba5bd3

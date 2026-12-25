@@ -122,7 +122,7 @@ Every number below was produced by the listed command on Node 26.5.0, Lean 4.35.
 | Stateful fuzz | State manager, RPC snapshot cache, `evm_snapshot`/`evm_revert`, adversarial matcher inputs against reference models | 200 + 150 + 400 + 600 operations, 9,708 assertions | `node scripts/fuzz.mjs` |
 | Property specs | Matcher laws (fast-check) and cache-key laws (seeded) | 16 + 7 properties | `pnpm test:fuzz` |
 | Unit and integration tests | Package behavior, including a regression test for each defect in [`SAFETY.md`](./SAFETY.md) | 610 passed | `pnpm test` |
-| Built-package tests | Consumers can import and use the published `dist/` | 10 passed | `pnpm test:e2e` |
+| Built-package tests | Consumers can import and use the published `dist/` | 21 passed | `pnpm test:e2e` |
 | Safety audit ([`SAFETY.md`](./SAFETY.md)) | Every filesystem, serialization, environment, error-boundary, network/RPC, state-mutation and type-escape operation is registered with evidence | 49 entries, 112 operations, 38 of 71 production files, 0 drift | `pnpm verify:safety` |
 | Uphill metrics ([`.agents/uphill`](./.agents/uphill)) | Continuous scores with a committed baseline | Verification 96, Safety 86, Tests 76, Footprint 100, Documentation 100 | `bunx uphill` |
 
