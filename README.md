@@ -19,29 +19,20 @@ Full documentation — guides and API reference — is at
 
 ## Install
 
-Install the packages you need with pnpm:
+First add the [version overrides](https://test.tevm.sh/getting-started#1-pin-tevm-core)
+to your project. The current release candidate does not load without them.
+
+Then install Vitest and the packages you need with pnpm:
 
 ```sh
-pnpm add -D @tevm/test-matchers @tevm/test-node @tevm/test-utils
+pnpm add -D vitest@^4.1.12 @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
 ```
 
-The matcher and test-node packages use TEVM at runtime, so applications should
-also install the core package:
+The matcher and test-node packages use TEVM at runtime, and tests import its
+memory client and viem, so applications should also install them:
 
 ```sh
-pnpm add tevm@1.0.0-rc.151
-```
-
-The `latest` tag of `tevm` (`1.0.0-next.149`) is outside the supported peer range `^1.0.0-rc.151`.
-That range also resolves to transitive releases that do not link together, so pin them in your
-`pnpm-workspace.yaml`:
-
-```yaml
-overrides:
-  "@ethereumjs/evm": 10.1.2
-  "@tevm/actions": 1.0.0-rc.151
-  "@tevm/node": 1.0.0-rc.151
-  "@tevm/server": 1.0.0-rc.151
+pnpm add --save-exact tevm@1.0.0-rc.151 @tevm/memory-client@^1.0.0-rc.151 viem@^2.58.14
 ```
 
 ## Vitest matchers

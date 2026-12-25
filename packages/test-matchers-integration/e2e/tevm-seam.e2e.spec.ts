@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createMemoryClient } from '@tevm/memory-client'
@@ -147,6 +147,7 @@ describe('TEVM fork client and @tevm/test-node snapshots', () => {
 
 	afterAll(() => {
 		vi.useRealTimers()
+		rmSync(dir, { recursive: true, force: true })
 	})
 
 	it('records byte-identical snapshots and identical results from independent chains', () => {

@@ -18,34 +18,101 @@ description: Install the Tevm test packages, wire them into Vitest, and write yo
 ## Install
 
 The published package names are `@tevm/test-matchers`, `@tevm/test-node`, and `@tevm/test-utils`.
-They are versioned together with Tevm core and are currently on the `1.0.0-rc` line:
+They are versioned together with Tevm core and are currently on the `1.0.0-rc` line.
+
+### 1. Pin Tevm core
+
+Do this before installing. Some later releases of Tevm core's own dependencies do not work with
+`1.0.0-rc.151`, and a caret range selects them:
+
+- `@tevm/actions@1.0.0-rc.153` imports `NoSignerAvailableError`, which `@tevm/errors@1.0.0-rc.151` does not export.
+- `@ethereumjs/evm@10.2.0` no longer exports `EOFContainer`, which `@tevm/evm` imports.
+
+Without these overrides, importing `@tevm/test-matchers` fails with
+`SyntaxError: The requested module … does not provide an export named …`. pnpm reads them from
+`pnpm-workspace.yaml`; npm and bun read them from `package.json`.
+
+The pnpm example also allows esbuild’s installation script, which pnpm 12 blocks by default.
+Merge the settings with any existing overrides and build permissions in your project.
 
 :::code-group
 
-```bash [pnpm]
-pnpm add -D @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
+```yaml [pnpm-workspace.yaml]
+overrides:
+  '@ethereumjs/evm': 10.1.2
+  '@tevm/actions': 1.0.0-rc.151
+  '@tevm/node': 1.0.0-rc.151
+  '@tevm/server': 1.0.0-rc.151
+  tevm: 1.0.0-rc.151
+allowBuilds:
+  esbuild: true
 ```
 
-```bash [npm]
-npm install --save-dev @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
-```
-
-```bash [bun]
-bun add -d @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
+```json [package.json]
+{
+  "overrides": {
+    "@ethereumjs/evm": "10.1.2",
+    "@tevm/actions": "1.0.0-rc.151",
+    "@tevm/node": "1.0.0-rc.151",
+    "@tevm/server": "1.0.0-rc.151",
+    "tevm": "1.0.0-rc.151"
+  }
+}
 ```
 
 :::
 
-Install only what you need — the three packages are independent. `@tevm/test-matchers` and
-`@tevm/test-node` need Tevm itself at runtime, declared as a `tevm >= 1.0.0` peer dependency:
+### 2. Install the packages
 
-```bash
-pnpm add tevm@^1.0.0-rc.151
+Install Vitest and the test packages as development dependencies, then Tevm itself, its memory client,
+and viem. Your test files import these directly, so they must be direct dependencies: pnpm does not let
+you import a package that is only a dependency of another package.
+
+:::code-group
+
+```bash [pnpm]
+pnpm add -D vitest@^4.1.12 @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
+pnpm add --save-exact tevm@1.0.0-rc.151 @tevm/memory-client@^1.0.0-rc.151 viem@^2.58.14
 ```
 
+```bash [npm]
+npm install --save-dev vitest@^4.1.12 @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
+npm install --save-exact tevm@1.0.0-rc.151 @tevm/memory-client@^1.0.0-rc.151 viem@^2.58.14
+```
+
+```bash [bun]
+bun add -d vitest@^4.1.12 @tevm/test-matchers@^1.0.0-rc.151 @tevm/test-node@^1.0.0-rc.151 @tevm/test-utils@^1.0.0-rc.151
+bun add --exact tevm@1.0.0-rc.151 @tevm/memory-client@^1.0.0-rc.151 viem@^2.58.14
+```
+
+:::
+
+If npm 10 stops with `Cannot read properties of null (reading 'edgesOut')`, install with npm 12 instead.
+
+Install only the test packages you need — the three are independent. `@tevm/test-matchers` and
+`@tevm/test-node` declare `tevm` as a peer dependency.
+
+The [guides](/guides/events) also import lower-level Tevm packages. Add them when you use those examples:
+
+:::code-group
+
+```bash [pnpm]
+pnpm add -D --save-exact @tevm/actions@1.0.0-rc.151 @tevm/node@1.0.0-rc.151 @tevm/common@^1.0.0-rc.151 @tevm/contract@^1.0.1 @tevm/utils@^1.0.0-rc.151
+```
+
+```bash [npm]
+npm install --save-dev --save-exact @tevm/actions@1.0.0-rc.151 @tevm/node@1.0.0-rc.151 @tevm/common@^1.0.0-rc.151 @tevm/contract@^1.0.1 @tevm/utils@^1.0.0-rc.151
+```
+
+```bash [bun]
+bun add -d --exact @tevm/actions@1.0.0-rc.151 @tevm/node@1.0.0-rc.151 @tevm/common@^1.0.0-rc.151 @tevm/contract@^1.0.1 @tevm/utils@^1.0.0-rc.151
+```
+
+:::
+
 :::warning
-`1.0.0-rc.151` is a release candidate. Ranges like `^1.0.0-rc.151` will not pick up a future stable
-`1.0.0` automatically under npm's prerelease semantics — pin deliberately and bump when you upgrade Tevm core.
+`1.0.0-rc.151` is a release candidate. A range such as `^1.0.0-rc.151` also matches later release candidates
+and stable `1.x` versions, so commit your lockfile. When you upgrade Tevm core, update the overrides with it.
 :::
 
 ## Register the matchers
