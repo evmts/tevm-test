@@ -1,0 +1,11 @@
+RUN  v4.1.12 <package>
+
+ ✓ src/demo/tutorial.spec.ts > SimpleContract > emits ValueSet with the new value 71ms
+ ✓ src/demo/tutorial.spec.ts > SimpleContract > stores the new value 43ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  06:04:16
+   Duration  1.51s (transform 210ms, setup 1.09s, import 175ms, tests 116ms, environment 0ms)
+
+exit code 0

@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+A forked test asks for one block. Follow that request through @tevm/test-node.
+
+2
+00:00:05.000 --> 00:00:08.667
+The first run needs the network. Later runs should not.
+
+3
+00:00:08.667 --> 00:00:12.333
+Between the test and the chain sits a cached transport.
+
+4
+00:00:12.333 --> 00:00:17.583
+It relies on a gate, a key builder, and a store backed by a file next to the test.
+
+5
+00:00:17.583 --> 00:00:21.542
+Our request names a fixed block, so its answer can be saved.
+
+6
+00:00:21.542 --> 00:00:26.500
+Ask for 'latest' and the gate says no, because a saved answer would go stale.
+
+7
+00:00:26.500 --> 00:00:31.917
+Of 47 methods, 15 are always saved, 16 only when the request is pinned, and 16 never.
+
+8
+00:00:31.917 --> 00:00:36.625
+Each method picks the parameters that matter, and they become one string.
+
+9
+00:00:36.625 --> 00:00:42.042
+The request id is left out, because it changes on every call and nothing would match.
+
+10
+00:00:42.042 --> 00:00:45.208
+The wrapper runs the gate, then builds the key.
+
+11
+00:00:45.208 --> 00:00:48.333
+On a hit it returns the saved value and stops.
+
+12
+00:00:48.333 --> 00:00:52.458
+On a miss it asks the chain. If that throws, nothing is stored.
+
+13
+00:00:52.458 --> 00:00:56.458
+By default, each new answer is written to disk straight away.
+
+14
+00:00:56.458 --> 00:01:00.042
+The store writes everything to a temporary file first.
+
+15
+00:01:00.042 --> 00:01:05.833
+Then it renames that file over the old one, so a crash mid-write leaves the old one intact.
+
+16
+00:01:05.833 --> 00:01:10.375
+We sent each request ten times. Pinned ones reached the upstream once.
+
+17
+00:01:10.375 --> 00:01:14.958
+On a second run with the same file, they made no upstream calls at all.
+
+18
+00:01:14.958 --> 00:01:18.792
+The snapshot guide says a fully pinned eth_call is cached.
+
+19
+00:01:18.792 --> 00:01:23.667
+The gate returns false for every eth_call, and our run agrees with the code.
+
+20
+00:01:23.667 --> 00:01:28.958
+With an upstream that always fails, the pinned block still came back from the file.
