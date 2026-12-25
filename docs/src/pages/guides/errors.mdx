@@ -90,6 +90,23 @@ describe('ErrorContract', () => {
 })
 ```
 
+## Checking a mined transaction
+
+Pass the transaction hash or receipt together with the client. The receipt status decides whether the
+transaction reverted:
+
+```ts
+const hash = await writeContract(client, { ...contract.write.revertWithStringError(), gas: 100_000n })
+await mine(client, { blocks: 1 }) // from 'viem/actions'
+
+await expect(hash).toBeReverted(client)
+```
+
+A receipt does not include the revert reason, so the matchers re-run the transaction on the latest state to
+recover it. That run can succeed, for example when the state has changed since or the transaction ran out of
+gas. `toBeReverted` still passes, but the reason is unknown: `toBeRevertedWithString` and
+`toBeRevertedWithError` fail, and their `.not` forms pass.
+
 ## Identifying the error
 
 Like `toEmit`, `toBeRevertedWithError` takes three forms:
