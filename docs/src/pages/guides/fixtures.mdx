@@ -61,6 +61,42 @@ describe('AdvancedContract fixture', () => {
 })
 ```
 
+## Sharing a deployment between tests
+
+Deploying in `beforeEach` repeats the same work for every test, and deploying in `beforeAll` lets one test
+see what another one changed. `loadFixture` from `@tevm/test-node` deploys once and restores the chain
+before each test:
+
+```ts [loadFixture.spec.ts]
+import { createMemoryClient } from '@tevm/memory-client'
+import { loadFixture } from '@tevm/test-node'
+import { SimpleContract } from '@tevm/test-utils'
+import { assert, expect, it } from 'vitest'
+
+const client = createMemoryClient()
+
+const deployContract = async () => {
+	const { createdAddress } = await client.tevmDeploy({ ...SimpleContract.deploy(420n), addToBlockchain: true })
+	assert(createdAddress, 'contract was not deployed')
+	return SimpleContract.withAddress(createdAddress)
+}
+
+it.each([1n, 2n, 3n])('starts from 420 before setting %s', async (value) => {
+	const contract = await loadFixture(client, deployContract)
+	expect((await client.tevmContract(contract.read.get())).data).toBe(420n)
+	await client.tevmContract({ ...contract.write.set(value), addToBlockchain: true })
+})
+```
+
+- **Declare the fixture once, outside the tests.** Fixtures are identified by function identity, and
+  anonymous functions are rejected.
+- **The first load runs on the current state.** Load a fixture from inside another one to build on it. For
+  unrelated setups, use one client per setup.
+- **Loading an earlier fixture discards later ones.** They run again the next time they are loaded, so
+  group tests by fixture.
+- **Do not share a client between concurrent tests.** Only the chain is restored: mutable objects returned
+  by the fixture are the same objects in every test.
+
 ## `getAlchemyUrl`
 
 Builds an Alchemy RPC URL for a supported chain from the `TEVM_TEST_ALCHEMY_KEY` environment variable:

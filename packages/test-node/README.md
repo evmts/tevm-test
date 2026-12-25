@@ -172,6 +172,35 @@ const result = await transport.request({
 })
 ```
 
+### `loadFixture(client, fixture)`
+
+Runs a setup function once, then restores the chain to the state it left on every later call.
+
+**Parameters:**
+- `client`: A Tevm client or node, or any client that supports `evm_snapshot` and `evm_revert`
+- `fixture`: A named async function declared outside the tests. It receives `client`
+
+**Returns:**
+- The value returned by the first run of the fixture
+
+**Example:**
+```typescript
+import { createMemoryClient } from '@tevm/memory-client'
+import { loadFixture } from '@tevm/test-node'
+import { SimpleContract } from '@tevm/test-utils'
+
+const client = createMemoryClient()
+
+const deployContract = async () => {
+  const { createdAddress } = await client.tevmDeploy({ ...SimpleContract.deploy(420n), addToBlockchain: true })
+  return SimpleContract.withAddress(createdAddress!)
+}
+
+it('starts from the deployed state', async () => {
+  const contract = await loadFixture(client, deployContract)
+})
+```
+
 ## Autosave Modes
 
 ### `'onRequest'` (default)
