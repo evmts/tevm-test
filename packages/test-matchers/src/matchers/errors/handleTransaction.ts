@@ -38,6 +38,20 @@ export const handleTransaction = async (
 					: undefined
 		if (txReceipt) await maybeThrowErrorFromTxReceipt(client, txReceipt)
 
+		// Re-running the transaction only recovers the revert reason. It uses the latest state and no gas limit, so it
+		// can succeed for a transaction that did revert. The receipt decides the outcome.
+		if (txReceipt?.status === 'reverted') {
+			return {
+				isRevert: true,
+				isError: false,
+				rawRevertData: undefined,
+				decodedRevertData: undefined,
+				revertString: undefined,
+				revertReason: 'unknown reason (re-running the transaction on the latest state did not revert)',
+				error: undefined,
+			}
+		}
+
 		return {
 			isRevert: false,
 			isError: false,

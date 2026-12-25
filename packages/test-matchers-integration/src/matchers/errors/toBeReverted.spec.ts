@@ -1,8 +1,9 @@
+import { dealHandler } from '@tevm/actions'
 import { tevmDefault } from '@tevm/common'
-import { type Contract, ErrorContract, SimpleContract } from '@tevm/contract'
+import { type Contract, ERC20, ErrorContract, SimpleContract } from '@tevm/contract'
 import { createTevmTransport, tevmContract, tevmDeploy, tevmGetAccount, tevmSetAccount } from '@tevm/memory-client'
 import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
-import type { Address, Hex } from 'viem'
+import type { Address, Hex, TransactionReceipt } from 'viem'
 import { createClient, encodeFunctionData, parseEther } from 'viem'
 import { getTransactionReceipt, mine, sendTransaction, writeContract } from 'viem/actions'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
@@ -78,8 +79,7 @@ describe('toBeReverted', () => {
 			).toBeReverted()
 		})
 
-		// TODO: re-enable when viem receipt lookup on Tevm no longer replays blocks with stale state roots.
-		it.skip('should work with a tx hash', async () => {
+		it('should work with a tx hash', async () => {
 			const txHash = await writeContract(client, {
 				...errorContract.write.revertWithRequireNoMessage(),
 				gas: BigInt(1e6),
@@ -88,8 +88,7 @@ describe('toBeReverted', () => {
 			await expect(txHash).toBeReverted(client)
 		})
 
-		// TODO: re-enable when viem receipt lookup on Tevm no longer replays blocks with stale state roots.
-		it.skip('should work with a tx receipt', async () => {
+		it('should work with a tx receipt', async () => {
 			const txHash = await writeContract(client, {
 				...errorContract.write.revertWithStringError(),
 				gas: BigInt(1e6),
@@ -113,7 +112,64 @@ describe('toBeReverted', () => {
 		})
 	})
 
+	describe('with a mined transaction that reverted but would succeed if sent again', () => {
+		const expectReverted = async (tx: Hex | TransactionReceipt) => {
+			await expect(tx).toBeReverted(client)
+			await expect(() => expect(tx).not.toBeReverted(client)).rejects.toThrowError(
+				'Expected transaction not to be reverted, but it reverted with:\n\nunknown reason',
+			)
+		}
+
+		it('should trust the receipt when the state that caused the revert has changed', async () => {
+			const { createdAddress } = await tevmDeploy(client, {
+				...ERC20.deploy('TestToken', 'TST'),
+				addToBlockchain: true,
+			})
+			assert(createdAddress, 'token address is undefined')
+			const token = ERC20.withAddress(createdAddress)
+
+			// The sender holds no tokens yet, so the transfer reverts when it is mined
+			const sender = PREFUNDED_ACCOUNTS[1]
+			const txHash = await writeContract(client, {
+				...token.write.transfer(PREFUNDED_ACCOUNTS[2].address, 1n),
+				account: sender,
+				gas: BigInt(1e5),
+			})
+			await mine(client, { blocks: 1 })
+			const txReceipt = await getTransactionReceipt(client, { hash: txHash })
+			expect(txReceipt.status).toBe('reverted')
+
+			// The same transfer would succeed from here on
+			await dealHandler(client.transport.tevm)({ erc20: token.address, account: sender.address, amount: 1n })
+
+			await expectReverted(txHash)
+			await expectReverted(txReceipt)
+		})
+
+		it('should trust the receipt when the transaction ran out of gas', async () => {
+			const txHash = await writeContract(client, { ...simpleContract.write.set(2n), gas: 25_000n })
+			await mine(client, { blocks: 1 })
+			const txReceipt = await getTransactionReceipt(client, { hash: txHash })
+			expect(txReceipt.status).toBe('reverted')
+
+			await expectReverted(txHash)
+			await expectReverted(txReceipt)
+		})
+	})
+
 	describe('with a call to a contract that succeeds', () => {
+		it('should not report a mined transaction as reverted', async () => {
+			const txHash = await writeContract(client, simpleContract.write.set(2n))
+			await mine(client, { blocks: 1 })
+			const txReceipt = await getTransactionReceipt(client, { hash: txHash })
+			expect(txReceipt.status).toBe('success')
+
+			await expect(txHash).not.toBeReverted(client)
+			await expect(txReceipt).not.toBeReverted(client)
+			// viem formats the status of a pre-Byzantium receipt as null, which says nothing about the outcome
+			await expect({ ...txReceipt, status: null } as unknown as TransactionReceipt).not.toBeReverted(client)
+		})
+
 		it('should fail if the contract succeeds', async () => {
 			await expect(() =>
 				expect(
