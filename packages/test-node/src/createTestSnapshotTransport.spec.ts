@@ -4,9 +4,13 @@ import { createMemoryClient } from '@tevm/memory-client'
 import { numberToHex } from 'viem'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestSnapshotTransport } from './createTestSnapshotTransport.js'
+import { resolveVitestTestSnapshotPath } from './internal/resolveVitestTestSnapshotPath.js'
 import { BLOCK_NUMBER } from './test/constants.js'
 import { createMockForkTransport } from './test/mockTransport.js'
-import { assertMethodCached, assertMethodNotCached } from './test/snapshot-utils.js'
+import { createSnapshotAssertions } from './test/snapshot-utils.js'
+
+// These specs create their own clients, which record at the default path next to this file.
+const { assertMethodCached, assertMethodNotCached } = createSnapshotAssertions(resolveVitestTestSnapshotPath)
 
 describe('createTestSnapshotTransport', () => {
 	afterEach(async () => {

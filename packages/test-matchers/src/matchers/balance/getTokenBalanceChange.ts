@@ -66,7 +66,8 @@ export const getTokenBalanceChange = async (
 				const preSlotValue = prestateTrace.pre[contractAddress as Address]?.storage?.[slot as Hex]
 				if (preSlotValue === undefined) throw new Error('preSlotValue is undefined') // this can't happen as it was in the post state
 
-				const previousBalance = hexToBigInt(preSlotValue)
+				// The trace reports an empty slot as 0x, which hexToBigInt rejects.
+				const previousBalance = preSlotValue === '0x' ? 0n : hexToBigInt(preSlotValue)
 				return currentBalance - previousBalance
 			} catch (_) {
 				// If there's an error, we'll try the next slot
