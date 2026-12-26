@@ -4,36 +4,107 @@ Custom Vitest matchers for Tevm and EVM-related testing in TypeScript.
 
 ## Installation
 
-```bash
-pnpm add @tevm/test-matchers -D
-# or
-npm install @tevm/test-matchers --save-dev
+Use Node.js `^24.24.0 || ^26.15.1`. For the published release candidate,
+apply the [Tevm dependency overrides](https://test.tevm.sh/getting-started)
+before installing Vitest, the matchers and their peers.
+
+```sh
+pnpm add -D vitest@4.1.12 @tevm/test-matchers@1.0.0-rc.151 tevm@1.0.0-rc.151 viem@^2.58.14
 ```
 
-## Setup
+## Complete example
 
-Add to your `vitest.config.ts`:
+Install the memory client, token fixture and funding helpers for this example.
 
-```typescript
-import { defineConfig } from 'vitest/config'
+```sh
+pnpm add -D @tevm/memory-client@1.0.0-rc.151 @tevm/test-utils@1.0.0-rc.151 @tevm/actions@1.0.0-rc.151 @tevm/utils@1.0.0-rc.151
+```
 
-export default defineConfig({
-  test: {
-    setupFiles: ['@tevm/test-matchers'],
-  },
+Save this as `transfer.spec.ts` and run `pnpm exec vitest run transfer.spec.ts`.
+Each test deploys a fresh ERC-20 in memory. The first funds the sender with
+5,000 base units. The second checks the token's error when the sender owns
+none. Both tests run without a fork or RPC endpoint. The fixture package may
+warn that `TEVM_RPC_URLS_MAINNET` and `TEVM_RPC_URLS_OPTIMISM` are unset.
+You can leave them unset for these tests.
+
+```ts
+import '@tevm/test-matchers'
+import { dealHandler } from '@tevm/actions'
+import { createMemoryClient } from '@tevm/memory-client'
+import { TestERC20 } from '@tevm/test-utils'
+import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
+import { assert, expect, it } from 'vitest'
+
+const sender = PREFUNDED_ACCOUNTS[1].address
+const recipient = PREFUNDED_ACCOUNTS[2].address
+
+async function deployToken() {
+	const client = createMemoryClient()
+	const { createdAddress } = await client.tevmDeploy({
+		...TestERC20.deploy('Example', 'EX'),
+		addToBlockchain: true,
+	})
+	assert(createdAddress, 'token deployment failed')
+	return { client, token: TestERC20.withAddress(createdAddress) }
+}
+
+it('transfers 1,000 units and emits Transfer', async () => {
+	const { client, token } = await deployToken()
+	await dealHandler(client.transport.tevm)({ erc20: token.address, account: sender, amount: 5_000n })
+
+	const { txHash } = await client.tevmContract({
+		...token.write.transfer(recipient, 1_000n),
+		from: sender,
+		addToBlockchain: true,
+	})
+	assert(txHash, 'missing transaction hash')
+	expect(txHash).toBeHex({ size: 32 })
+	const receipt = await client.getTransactionReceipt({ hash: txHash })
+	await expect(receipt)
+		.toEmit(token, 'Transfer')
+		.withEventNamedArgs({ from: sender, to: recipient, value: 1_000n })
+	expect((await client.tevmContract(token.read.balanceOf(sender))).data).toBe(4_000n)
+	expect((await client.tevmContract(token.read.balanceOf(recipient))).data).toBe(1_000n)
+})
+
+it('rejects a transfer from an empty account', async () => {
+	const { client, token } = await deployToken()
+	await expect(client.tevmContract({ ...token.write.transfer(recipient, 1n), from: sender }))
+		.toBeRevertedWithError(client, token, 'ERC20InsufficientBalance')
+		.withErrorNamedArgs({ balance: 0n, needed: 1n })
 })
 ```
 
-If your `tsconfig.json` includes a `compilerOptions.types` array, add `@tevm/test-matchers` to it. Otherwise, types will be extended by default.
+## Register matchers across the suite
+
+The example imports `@tevm/test-matchers` directly. To register the matchers
+for all tests, import it once in `vitest.setup.ts` and include that file in
+your TypeScript project.
+
+```ts
+import '@tevm/test-matchers'
+```
+
+In `vitest.config.ts`, point Vitest at the setup file.
+
+```ts
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+	test: {
+		setupFiles: ['./vitest.setup.ts'],
+	},
+})
+```
 
 ## Available Matchers
 
 ### Basic Matchers
 
 #### `toBeAddress(opts?)`
-Validates Ethereum addresses. Default requires EIP-55 checksum.
+Validates Ethereum addresses. By default viem accepts lowercase addresses and checks mixed-case addresses against EIP-55.
 ```typescript
-expect('0x742d35Cc5dB4c8E9f8D4Dc1Ef70c4c7c8E5b7A6b').toBeAddress() // checksummed
+expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC').toBeAddress() // checksummed
 expect('0x742d35cc5db4c8e9f8d4dc1ef70c4c7c8e5b7a6b').toBeAddress({ strict: false }) // any case
 ```
 
@@ -95,28 +166,24 @@ await expect(txHash).toChangeTokenBalances(client, tokenAddress, [
 ### Event Matchers
 
 #### `toEmit(contract, eventName)`
-Tests if a transaction emitted a specific event.
+Pass a receipt or a Tevm call result containing logs. If you have a mined transaction hash, fetch the receipt first.
 ```typescript
-await expect(contract.write.transfer('0x123...', 100n))
-  .toEmit(contract, 'Transfer')
-
-// Alternative: use signature or selector
-await expect(transaction)
-  .toEmit('Transfer(address,address,uint256)')
-  .toEmit('0xddf252ad...') // event selector
+const receipt = await client.getTransactionReceipt({ hash: txHash })
+await expect(receipt).toEmit(token, 'Transfer')
+await expect(receipt).toEmit('Transfer(address,address,uint256)')
 ```
 
 #### `withEventArgs(...args)` / `withEventNamedArgs(args)`
 Chain with `toEmit` to test event arguments.
 ```typescript
 // Positional arguments
-await expect(contract.write.transfer(to, 100n))
-  .toEmit(contract, 'Transfer')
+await expect(receipt)
+  .toEmit(token, 'Transfer')
   .withEventArgs(from, to, 100n)
 
 // Named arguments (partial matching supported)
-await expect(contract.write.transfer(to, 100n))
-  .toEmit(contract, 'Transfer')
+await expect(receipt)
+  .toEmit(token, 'Transfer')
   .withEventNamedArgs({ value: 100n })
 ```
 
@@ -176,9 +243,9 @@ await expect(txHash)
 
 // Alternative: use function signature or selector
 await expect(txHash)
-  .toCallContractFunction(client, 'transfer(address,uint256)')
+  .toCallContractFunction(client, contract, 'transfer(address,uint256)')
 await expect(txHash)
-  .toCallContractFunction(client, '0xa9059cbb')
+  .toCallContractFunction(client, contract, '0xa9059cbb')
 ```
 
 #### `withFunctionArgs(...args)` / `withFunctionNamedArgs(args)`
@@ -200,16 +267,16 @@ await expect(txHash)
 ### State Matchers
 
 #### `toBeInitializedAccount(client)`
-Tests if an address contains deployed contract code.
+Tests if an account is initialized. Both externally owned accounts and contracts can pass.
 ```typescript
-await expect('0x742d35Cc5dB4c8E9f8D4Dc1Ef70c4c7c8E5b7A6b')
+await expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC')
   .toBeInitializedAccount(client)
 ```
 
 #### `toHaveState(client, expectedState)`
 Tests account state properties (balance, nonce, code, storage).
 ```typescript
-await expect('0x742d35Cc5dB4c8E9f8D4Dc1Ef70c4c7c8E5b7A6b')
+await expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC')
   .toHaveState(client, {
     balance: 1000n,
     nonce: 5n,
@@ -231,78 +298,6 @@ await expect(contractAddress)
     { slot: '0x0', value: '0x1' },
     { slot: '0x1', value: '0x2' }
   ])
-```
-
-## TypeScript Support
-
-All matchers include full TypeScript support with proper type definitions. The matchers will be available on the `expect` object after importing.
-
-## Complete Example
-
-```typescript
-import { expect, it } from 'vitest'
-import { createMemoryClient } from 'tevm'
-import { writeContract } from 'viem/actions'
-
-it('ERC20 transfer with all matchers', async () => {
-  const client = createMemoryClient()
-  const token = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' // USDC
-  const sender = '0x742d35Cc6274c36e1019e41D77d0A4aa7D7dE01e'
-  const recipient = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
-
-  // Validate addresses
-  expect(sender).toBeAddress()
-  expect(recipient).toEqualAddress('0x5aAeb6053f3e94c9b9a09f33669435e7ef1beaed')
-
-  // Execute transfer
-  const txHash = await writeContract(client, {
-    address: token,
-    abi: erc20Abi,
-    functionName: 'transfer',
-    args: [recipient, 1000n],
-    account: sender,
-  })
-
-  // Test balance changes
-  await expect(txHash).toChangeTokenBalances(client, token, [
-    { account: sender, amount: -1000n },
-    { account: recipient, amount: 1000n },
-  ])
-
-  // Test event emission
-  await expect(txHash)
-    .toEmit(token, 'Transfer')
-    .withEventNamedArgs({
-      from: sender,
-      to: recipient,
-      value: 1000n
-    })
-
-  // Test function call
-  await expect(txHash)
-    .toCallContractFunction(client, token, 'transfer')
-    .withFunctionArgs(recipient, 1000n)
-
-  // Test transaction hash format
-  expect(txHash).toBeHex({ size: 32 })
-})
-
-it('Failed transfer with custom error', async () => {
-  const client = createMemoryClient()
-
-  // This should fail with InsufficientBalance error
-  await expect(
-    writeContract(client, {
-      address: token,
-      abi: erc20Abi,
-      functionName: 'transfer',
-      args: [recipient, 1000000n], // more than balance
-      account: sender,
-    })
-  )
-    .toBeRevertedWithError(client, token, 'InsufficientBalance')
-    .withErrorNamedArgs({ required: 1000000n })
-})
 ```
 
 ## Gotchas & Best Practices
