@@ -5,10 +5,10 @@ Production code:
   `packages/test-node/src/snapshot/createCachedTransport.ts`
   `packages/test-node/src/snapshot/SnapshotManager.ts` (`has` / `get` / `set`)
 
-    if (!isCachedJsonRpcMethod(params)) return request(params, options)
+    if (!isCachedJsonRpcMethod(params)) return provider.request(params, options)
     const cacheKey = ethMethodToCacheKey(params.method)(params)
     if (snapshotManager.has(cacheKey)) return snapshotManager.get(cacheKey)
-    const response = await request(params, options)
+    const response = await provider.request(params, options)
     snapshotManager.set(cacheKey, response)
     return response
 

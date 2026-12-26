@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestSnapshotTransport } from '@tevm/test-node'
-import type { EIP1193RequestFn, Hex } from 'viem'
+import { custom, type EIP1193RequestFn, type Hex, type Transport } from 'viem'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 type Args = { method: string; params?: readonly unknown[] }
@@ -42,12 +42,17 @@ describe('@tevm/test-node built ESM consumer', () => {
 
 	const connect = (
 		provider: { request(args: Args): Promise<unknown> },
-		{ autosave = 'onSave' }: { autosave?: Autosave } = {},
-	) =>
-		createTestSnapshotTransport({
-			transport: provider as { request: EIP1193RequestFn },
+		{ shape = 'object', autosave = 'onSave' }: { shape?: 'object' | 'factory'; autosave?: Autosave } = {},
+	) => {
+		const source = provider as { request: EIP1193RequestFn }
+		// Retain the exact object while supplying the config required by a viem transport.
+		const factory: Transport = (opts) =>
+			Object.assign(source, { config: custom(source)(opts).config, value: undefined })
+		return createTestSnapshotTransport({
+			transport: shape === 'factory' ? factory : source,
 			test: { resolveSnapshotPath: () => path, autosave },
 		})
+	}
 
 	const expectReplay = async (...tags: Hex[]) => {
 		const offline = mockUpstream(Number.POSITIVE_INFINITY)
@@ -105,4 +110,25 @@ describe('@tevm/test-node built ESM consumer', () => {
 		expect(await transport.request(block(tag))).toEqual(result(tag))
 		expect(upstream.hits).toHaveLength(hits)
 	})
+
+	it.each(['object', 'factory'] as const)(
+		'preserves the receiver of a %s provider across misses and passthrough calls',
+		async (shape) => {
+			const upstream = mockUpstream()
+			const receivers: unknown[] = []
+			const provider = {
+				request(this: unknown, args: Args) {
+					if (isProbe(args)) receivers.push(this)
+					return upstream.request(args)
+				},
+			}
+			const client = connect(provider, { shape })
+			await client.request(block('0x1'))
+			await client.request(block('0x1'))
+			await client.request(block('pending'))
+			expect(upstream.hits).toEqual(['0x1', 'pending'])
+			expect(receivers[0]).toBe(provider)
+			expect(receivers[1]).toBe(provider)
+		},
+	)
 })

@@ -56,4 +56,22 @@ describe('replaying recorded responses from disk', () => {
 		expect(await secondRun.request(code as never)).toBe('0x6001')
 		expect(upstream).toHaveBeenCalledTimes(2)
 	})
+
+	it('passes the original options to the provider method without detaching it', async () => {
+		const options = { retryCount: 0 }
+		const provider = {
+			value: '0x42',
+			async request(_args: unknown, opts?: unknown) {
+				expect(opts).toBe(options)
+				return this.value
+			},
+		}
+		const client = createCachedTransport(
+			provider as { request: EIP1193RequestFn },
+			new SnapshotManager(() => path.join(dir, 'options.json')),
+			'onSave',
+		)
+		await expect(client.request(code as never, options)).resolves.toBe(provider.value)
+		await expect(client.request({ method: 'eth_blockNumber' }, options)).resolves.toBe(provider.value)
+	})
 })
