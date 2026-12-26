@@ -22,13 +22,14 @@ Only `toBeRevertedWithError` is chainable — follow it with `.withErrorArgs(...
 worked example.
 
 ```ts [errors.spec.ts]
+import '@tevm/test-matchers'
 import { tevmDefault } from '@tevm/common'
 import { createTevmTransport, tevmDeploy } from '@tevm/memory-client'
 import { ErrorContract } from '@tevm/test-utils'
 import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
 import type { Address } from 'viem'
 import { createClient } from 'viem'
-import { writeContract } from 'viem/actions'
+import { getTransactionReceipt, mine, writeContract } from 'viem/actions'
 import { assert, beforeAll, describe, expect, it } from 'vitest'
 
 const client = createClient({
@@ -53,6 +54,18 @@ describe('ErrorContract', () => {
 		await expect(
 			writeContract(client, contract.write.revertWithoutMessage()),
 		).toBeReverted(client)
+	})
+
+	it('recognizes a mined revert by hash or receipt', async () => {
+		const hash = await writeContract(client, {
+			...contract.write.revertWithStringError(),
+			gas: 100_000n,
+		})
+		await mine(client, { blocks: 1 })
+		const receipt = await getTransactionReceipt(client, { hash })
+
+		await expect(hash).toBeReverted(client)
+		await expect(receipt).toBeReverted(client)
 	})
 
 	it('detects a revert string', async () => {
@@ -92,15 +105,9 @@ describe('ErrorContract', () => {
 
 ## Checking a mined transaction
 
-Pass the transaction hash or receipt together with the client. The receipt status decides whether the
-transaction reverted:
-
-```ts
-const hash = await writeContract(client, { ...contract.write.revertWithStringError(), gas: 100_000n })
-await mine(client, { blocks: 1 }) // from 'viem/actions'
-
-await expect(hash).toBeReverted(client)
-```
+The mined example sets an explicit gas limit so gas estimation doesn't reject the call before it
+reaches the chain. After mining a block, pass the hash or receipt together with the client.
+The receipt status decides whether the transaction reverted.
 
 A receipt does not include the revert reason, so the matchers re-run the transaction on the latest state to
 recover it. That run can succeed, for example when the state has changed since or the transaction ran out of
