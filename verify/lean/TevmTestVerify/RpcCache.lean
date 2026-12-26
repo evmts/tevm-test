@@ -212,7 +212,7 @@ theorem transparent {R K V : Type} [DecidableEq K] (cfg : Config R K V) (answer 
           rw [hpure]
           exact hsound r r' heq.symm
         · exact hinv r' v hv
-      · simp only [hr, if_false] at hv
+      · simp only [hr] at hv
         exact hinv r' v hv
   · exact ⟨hpure s.calls r, hinv⟩
 
