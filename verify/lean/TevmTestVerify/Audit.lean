@@ -45,6 +45,7 @@ namespace TevmTestVerify
   RpcCache.hit RpcCache.miss RpcCache.passthrough RpcCache.cache_stable
   RpcCache.replay_deterministic RpcCache.replay_ignores_upstream RpcCache.calls_monotone
   RpcCache.transparent
+  RpcCache.merge_preserves RpcCache.later_edit_wins RpcCache.retry_equivalent RpcCache.disjoint_commute
 
 #assert_axioms
   CacheKey.static_resolve_stable CacheKey.dynamic_tags_not_static

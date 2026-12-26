@@ -169,4 +169,172 @@ describe('SnapshotManager', () => {
 		await manager.save()
 		expect(JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))).toEqual({ key: '0x1' })
 	})
+	const open = () => new SnapshotManager(() => snapshotPath)
+	const disk = () => JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))
+	const seed = (data: object) => fs.writeFileSync(snapshotPath, JSON.stringify(data))
+	const unblock = () => fs.rmSync(snapshotPath, { recursive: true, force: true })
+	// A non-empty directory at the snapshot path makes save() fail.
+	const block = () => {
+		unblock()
+		fs.mkdirSync(path.join(snapshotPath, 'blocker'), { recursive: true })
+	}
+
+	it('merges sequential saves from independent managers', async () => {
+		const [a, b] = [open(), open()]
+		a.set('a', 1)
+		b.set('b', 2)
+		await a.save()
+		await b.save()
+		expect(disk()).toEqual({ a: 1, b: 2 })
+	})
+
+	it('merges overlapping saves from independent managers', async () => {
+		const managers = Array.from({ length: 10 }, open)
+		for (const [i, m] of managers.entries()) m.set(`k${i}`, i)
+		await Promise.all(managers.map((m) => m.save()))
+		expect(disk()).toEqual(Object.fromEntries(managers.map((_, i) => [`k${i}`, i])))
+		expect(fs.readdirSync(snapshotDir)).toEqual(['test.snap.json'])
+	})
+
+	it('does not revert a key it loaded but never edited', async () => {
+		seed({ k: 'old' })
+		const [a, b] = [open(), open()]
+		a.set('k', 'new')
+		b.set('other', 1)
+		await a.save()
+		await b.save()
+		expect(disk()).toEqual({ k: 'new', other: 1 })
+	})
+
+	it('resolves same-key conflicts in save-call order', async () => {
+		const [a, b] = [open(), open()]
+		a.set('k', 'a')
+		a.set('onlyA', 1)
+		b.set('k', 'b')
+		await Promise.all([a.save(), b.save()])
+		expect(disk()).toEqual({ k: 'b', onlyA: 1 })
+	})
+
+	it('does not re-save clean keys over newer values', async () => {
+		const a = open()
+		a.set('k', 1)
+		await a.save()
+		const b = open()
+		b.set('k', 2)
+		await b.save()
+		await a.save()
+		expect(disk()).toEqual({ k: 2 })
+		a.set('other', 3)
+		await a.save()
+		expect(disk()).toEqual({ k: 2, other: 3 })
+	})
+
+	it('writes only the latest of repeated edits during overlap', async () => {
+		const [a, b] = [open(), open()]
+		a.set('k', 1)
+		a.set('k', 2)
+		b.set('b', 3)
+		await Promise.all([a.save(), b.save()])
+		expect(disk()).toEqual({ k: 2, b: 3 })
+	})
+
+	it('keeps an edit made during an in-flight save dirty', async () => {
+		const [a, b] = [open(), open()]
+		a.set('k', 1)
+		const inFlight = a.save()
+		a.set('k', 2)
+		await inFlight
+		b.set('b', 3)
+		await b.save()
+		await a.save()
+		expect(disk()).toEqual({ k: 2, b: 3 })
+	})
+
+	it('retries failed edits against the current file', async () => {
+		const a = open()
+		a.set('a', 1)
+		block()
+		await expect(a.save()).rejects.toThrow()
+		unblock()
+		seed({ b: 2 })
+		await a.save()
+		expect(disk()).toEqual({ a: 1, b: 2 })
+	})
+
+	it('recovers the shared queue after overlapping failures', async () => {
+		const [a, b] = [open(), open()]
+		a.set('a', 1)
+		b.set('b', 2)
+		block()
+		const results = await Promise.allSettled([a.save(), b.save()])
+		expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+		unblock()
+		await Promise.all([a.save(), b.save()])
+		expect(disk()).toEqual({ a: 1, b: 2 })
+	})
+
+	it('retries the latest edit, then marks it clean', async () => {
+		const a = open()
+		a.set('k', 1)
+		block()
+		await expect(a.save()).rejects.toThrow()
+		a.set('k', 2)
+		unblock()
+		await a.save()
+		expect(disk()).toEqual({ k: 2 })
+		const b = open()
+		b.set('k', 3)
+		await b.save()
+		await a.save()
+		expect(disk()).toEqual({ k: 3 })
+	})
+
+	it('preserves a corrupt file and retries after it is repaired', async () => {
+		manager.set('new', 1)
+		fs.writeFileSync(snapshotPath, '[]')
+		await expect(manager.save()).rejects.toThrow('Invalid snapshot file')
+		expect(fs.readFileSync(snapshotPath, 'utf8')).toBe('[]')
+		seed({ before: 0 })
+		await manager.save()
+		expect(disk()).toEqual({ before: 0, new: 1 })
+	})
+
+	it('retains changes queued after a save even when another writer edits the same key', async () => {
+		const b = open()
+		manager.set('key', 1)
+		const first = manager.save()
+		b.set('key', 2)
+		const second = b.save()
+		manager.set('key', 3)
+		await Promise.all([first, second])
+		expect(disk()).toEqual({ key: 2 })
+		await manager.save()
+		expect(disk()).toEqual({ key: 3 })
+	})
+
+	it('agrees with a serial reference across 256 save batches from stale writers', async () => {
+		let seed = 0x5a7e
+		const draw = (limit: number) => {
+			seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+			return Math.floor((seed / 2 ** 32) * limit)
+		}
+		const writers = Array.from({ length: 5 }, open)
+		const reference: Record<string, number | null> = {}
+		for (let round = 0; round < 32; round++) {
+			const saves: Promise<void>[] = []
+			for (let batch = 0; batch < 8; batch++) {
+				const writer = writers[draw(writers.length)]!
+				const edits = draw(6)
+				for (let edit = 0; edit < edits; edit++) {
+					const key = `key-${draw(17)}`
+					const value = draw(4) === 0 ? null : draw(10000)
+					writer.set(key, value)
+					reference[key] = value
+				}
+				saves.push(writer.save())
+			}
+			await Promise.all(saves)
+			expect(disk()).toEqual(reference)
+		}
+	})
 })

@@ -19,6 +19,7 @@
 ;; --- packages/test-node/src/snapshot/SnapshotManager.ts (SnapshotManager.set)
 ;;   | 	set(key: string, value: any): void {
 ;;   | 		this.snapshots.set(key, value)
+;;   | 		this.changes.set(key, value)
 ;;   | 	}
 ;; --- packages/test-node/src/snapshot/SnapshotManager.ts (SnapshotManager.has)
 ;;   | 	has(key: string): boolean {

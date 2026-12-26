@@ -1,0 +1,108 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createTestSnapshotTransport } from '@tevm/test-node'
+import type { EIP1193RequestFn, Hex } from 'viem'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+type Args = { method: string; params?: readonly unknown[] }
+type Autosave = 'onRequest' | 'onStop' | 'onSave'
+
+const block = (tag: Hex | 'pending') => ({ method: 'eth_getBlockByNumber', params: [tag, false] }) as const
+const result = (tag: string) => ({ number: tag, hash: `0x${'ab'.repeat(32)}` })
+const isProbe = ({ method, params }: Args) =>
+	method === 'eth_getBlockByNumber' && ['0x1', '0x2', 'pending'].includes(String(params?.[0]))
+
+// Keep fork initialization separate from the explicit reads under test.
+const mockUpstream = (failures = 0) => {
+	const hits: string[] = []
+	const request = async (args: Args) => {
+		if (!isProbe(args)) {
+			if (args.method === 'eth_getBlockByNumber') return { ...result('0x20'), transactions: [] }
+			if (args.method === 'eth_blockNumber') return '0x20'
+			return '0x1'
+		}
+		const tag = String(args.params?.[0])
+		hits.push(tag)
+		if (failures-- > 0) throw new Error('upstream offline')
+		return result(tag)
+	}
+	return { hits, request }
+}
+
+describe('@tevm/test-node built ESM consumer', () => {
+	let dir: string
+	let path: string
+
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), 'tevm-test-node-'))
+		path = join(dir, 'rpc.snap.json')
+	})
+	afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+	const connect = (
+		provider: { request(args: Args): Promise<unknown> },
+		{ autosave = 'onSave' }: { autosave?: Autosave } = {},
+	) =>
+		createTestSnapshotTransport({
+			transport: provider as { request: EIP1193RequestFn },
+			test: { resolveSnapshotPath: () => path, autosave },
+		})
+
+	const expectReplay = async (...tags: Hex[]) => {
+		const offline = mockUpstream(Number.POSITIVE_INFINITY)
+		const reader = connect(offline, { autosave: 'onSave' })
+		for (const tag of tags) expect(await reader.request(block(tag))).toEqual(result(tag))
+		expect(offline.hits).toEqual([])
+	}
+
+	it('keeps a previously saved response after a stale writer saves again', async () => {
+		const first = connect(mockUpstream())
+		const second = connect(mockUpstream())
+		await first.request(block('0x1'))
+		await first.saveSnapshots()
+		await second.request(block('0x2'))
+		await second.saveSnapshots()
+		await first.saveSnapshots()
+		await expectReplay('0x1', '0x2')
+	})
+
+	it.each(['sequential', 'concurrent'])('keeps both entries from %s autosaving writers', async (mode) => {
+		// Both writers exist before either saves, so each starts with an empty snapshot.
+		const a = connect(mockUpstream(), { autosave: 'onRequest' })
+		const b = connect(mockUpstream(), { autosave: 'onRequest' })
+		if (mode === 'concurrent') {
+			await Promise.all([a.request(block('0x1')), b.request(block('0x2'))])
+		} else {
+			await a.request(block('0x1'))
+			await b.request(block('0x2'))
+		}
+		await expectReplay('0x1', '0x2')
+	})
+
+	it.each([
+		['onSave', 'saveSnapshots'],
+		['onStop', 'server.stop'],
+	] as const)('replays independently with %s after %s', async (autosave, _action) => {
+		const writer = connect(mockUpstream(), { autosave })
+		const peer = connect(mockUpstream(), { autosave })
+		await peer.request(block('0x2'))
+		await (autosave === 'onSave' ? peer.saveSnapshots() : peer.server.stop())
+		await writer.request(block('0x1'))
+		await (autosave === 'onSave' ? writer.saveSnapshots() : writer.server.stop())
+		await expectReplay('0x1', '0x2')
+	})
+
+	it.each([
+		{ name: 'forwards every uncached call', tag: 'pending', failures: 0, hits: 2 },
+		{ name: 'retries after a failure, then caches', tag: '0x1', failures: 1, hits: 2 },
+		{ name: 'serves cache hits without upstream', tag: '0x1', failures: 0, hits: 1 },
+	] as const)('$name', async ({ tag, failures, hits }) => {
+		const upstream = mockUpstream(failures)
+		const transport = connect(upstream)
+		if (failures) await expect(transport.request(block(tag))).rejects.toThrow('upstream offline')
+		expect(await transport.request(block(tag))).toEqual(result(tag))
+		expect(await transport.request(block(tag))).toEqual(result(tag))
+		expect(upstream.hits).toHaveLength(hits)
+	})
+})

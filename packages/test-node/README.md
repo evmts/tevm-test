@@ -311,3 +311,12 @@ const client = createTestSnapshotClient({
 
 // Snapshots saved to custom-snapshots/my-test.snap.json
 ```
+### Sharing a snapshot file
+
+Transports using one loaded copy of `@tevm/test-node` can save to the same path.
+Saves merge only edited entries, in save-call order. When two writers edit the same
+key, the later save wins. Reopen a transport to read another writer's changes.
+A failed save rejects and its changes are retried on the next save.
+
+Use separate files for separate processes, worker threads, or isolated test modules.
+Atomic file replacement prevents partial reads but does not coordinate those writers.

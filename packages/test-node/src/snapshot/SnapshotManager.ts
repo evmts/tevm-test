@@ -10,13 +10,16 @@ import type { TestOptions } from '../types.js'
  * Places snapshots in __rpc_snapshots__/ subdirectory next to test files using vitest or Bun test context
  */
 export class SnapshotManager {
-	private snapshots: Map<string, any> = new Map()
-	private snapshotPath: string
-	private savePromise: Promise<void> = Promise.resolve()
+	// Serialize each read/merge/rename in this module, including saves by other clients.
+	private static readonly writers = new Map<string, Promise<void>>()
+	private readonly snapshots: Map<string, unknown>
+	private changes = new Map<string, unknown>()
+	private readonly retry = new Map<string, unknown>()
+	private readonly snapshotPath: string
 
 	constructor(resolveSnapshotPath?: TestOptions['resolveSnapshotPath']) {
-		this.snapshotPath = this.resolveSnapshotPath(resolveSnapshotPath)
-		this.load()
+		this.snapshotPath = path.resolve(this.resolveSnapshotPath(resolveSnapshotPath))
+		this.snapshots = this.load()
 	}
 
 	/**
@@ -45,28 +48,15 @@ export class SnapshotManager {
 		)
 	}
 
-	/**
-	 * Initialize the snapshot manager by loading existing snapshots
-	 */
-	private load(): this {
-		if (fs.existsSync(this.snapshotPath)) {
-			const content = fs.readFileSync(this.snapshotPath, 'utf-8')
-			if (content.trim() === '') {
-				this.snapshots = new Map()
-				return this
-			}
-			const data: unknown = JSON.parse(content)
-			// Fail closed on a corrupt snapshot file: an array or scalar would otherwise be
-			// accepted as index-keyed entries and silently replayed.
-			if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-				throw new Error(`Invalid snapshot file ${this.snapshotPath}: expected a JSON object of cache entries`)
-			}
-			this.snapshots = new Map(Object.entries(data))
-		} else {
-			this.snapshots = new Map()
+	private load(): Map<string, unknown> {
+		if (!fs.existsSync(this.snapshotPath)) return new Map()
+		const content = fs.readFileSync(this.snapshotPath, 'utf-8')
+		if (!content.trim()) return new Map()
+		const data: unknown = JSON.parse(content)
+		if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error(`Invalid snapshot file ${this.snapshotPath}: expected a JSON object of cache entries`)
 		}
-
-		return this
+		return new Map(Object.entries(data))
 	}
 
 	/**
@@ -81,6 +71,7 @@ export class SnapshotManager {
 	 */
 	set(key: string, value: any): void {
 		this.snapshots.set(key, value)
+		this.changes.set(key, value)
 	}
 
 	/**
@@ -90,28 +81,38 @@ export class SnapshotManager {
 		return this.snapshots.has(key)
 	}
 
-	/**
-	 * Write all snapshots to disk
-	 */
+	/** Save this batch in call order. Later edits belong to the next save. */
 	async save(): Promise<void> {
-		const savePromise = this.savePromise.then(() => this.write())
-		this.savePromise = savePromise.catch(() => {})
-		await savePromise
+		const batch = this.changes
+		this.changes = new Map()
+		const writers = SnapshotManager.writers
+		const previous = writers.get(this.snapshotPath) ?? Promise.resolve()
+		const current = previous.catch(() => {}).then(() => this.write(batch))
+		writers.set(this.snapshotPath, current)
+		try {
+			await current
+		} finally {
+			if (writers.get(this.snapshotPath) === current) writers.delete(this.snapshotPath)
+		}
 	}
 
-	private async write(): Promise<void> {
-		if (this.snapshots.size === 0) return
+	private async write(batch: Map<string, unknown>): Promise<void> {
+		// Keep an unsuccessful batch for retry. Newer edits to the same key supersede it.
+		for (const [key, value] of batch) this.retry.set(key, value)
+		if (this.retry.size === 0) return
 
 		const dir = path.dirname(this.snapshotPath)
 		await fsPromises.mkdir(dir, { recursive: true })
-
-		const data = Object.fromEntries(this.snapshots)
+		const latest = this.load()
+		for (const [key, value] of this.retry) latest.set(key, value)
+		const data = Object.fromEntries(latest)
 		const content = JSON.stringify(data, null, 2)
 		const tempPath = `${this.snapshotPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
 
 		try {
 			await fsPromises.writeFile(tempPath, content, 'utf-8')
 			await fsPromises.rename(tempPath, this.snapshotPath)
+			this.retry.clear()
 		} catch (error) {
 			// Never leave a partial temp file next to the snapshot when the atomic swap fails.
 			await fsPromises.rm(tempPath, { force: true })

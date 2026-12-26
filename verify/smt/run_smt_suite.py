@@ -279,6 +279,8 @@ LEAN_MODEL_SOURCES: Dict[str, Sequence[object]] = {
         SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.get"),
         SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.set"),
         SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.has"),
+        SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.save"),
+        SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.write"),
     ],
     "verify/lean/TevmTestVerify/CacheKey.lean": [
         SourceRef(IS_CACHED, "isStaticBlockTag"),

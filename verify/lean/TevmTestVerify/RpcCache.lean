@@ -195,6 +195,38 @@ theorem transparent {R K V : Type} [DecidableEq K] (cfg : Config R K V) (answer 
       · exact hinv r' v hv
   · exact ⟨hpure s.calls r, hinv⟩
 
+/-! ### Persistence
+
+Model one successful atomic replacement in the per-path queue. A batch contains
+only edited keys. An absent edit differs from a present JSON null value.
+This abstraction assumes successful I/O and serialization by one loaded module. -/
+
+def mergeEdits {K V : Type} (disk batch : K → Option V) : K → Option V :=
+  fun k => match batch k with
+    | some v => some v
+    | none => disk k
+
+theorem merge_preserves {K V : Type} (disk batch : K → Option V) (k : K)
+    (h : batch k = none) : mergeEdits disk batch k = disk k := by
+  simp [mergeEdits, h]
+
+theorem later_edit_wins {K V : Type} (disk first second : K → Option V) (k : K) (v : V)
+    (h : second k = some v) : mergeEdits (mergeEdits disk first) second k = some v := by
+  simp [mergeEdits, h]
+
+theorem retry_equivalent {K V : Type} (disk failed next : K → Option V) :
+    mergeEdits disk (mergeEdits failed next) = mergeEdits (mergeEdits disk failed) next := by
+  funext k
+  cases h : next k <;> simp [mergeEdits, h]
+
+theorem disjoint_commute {K V : Type} (disk first second : K → Option V)
+    (disjoint : ∀ k, first k = none ∨ second k = none) :
+    mergeEdits (mergeEdits disk first) second = mergeEdits (mergeEdits disk second) first := by
+  funext k
+  rcases disjoint k with left | right
+  · simp [mergeEdits, left]
+  · simp [mergeEdits, right]
+
 /-! ### Non-vacuity witnesses -/
 
 /-- Upstream that answers with its own call index: every call differs. -/
