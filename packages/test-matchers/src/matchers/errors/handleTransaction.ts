@@ -5,6 +5,7 @@ import {
 	ContractFunctionRevertedError,
 	type DecodeErrorResultReturnType,
 	decodeAbiParameters,
+	ExecutionRevertedError,
 	type Hex,
 	isHex,
 	type TransactionReceipt,
@@ -18,54 +19,78 @@ export const handleTransaction = async (
 	opts: { client?: Client | undefined },
 ) => {
 	const { client } = opts
+	let res: ContainsTransactionAny
 	try {
-		const res = tx instanceof Promise ? await tx : tx
-
-		// We can throw directly if it's the result of a tevm call that didn't throw
+		res = tx instanceof Promise ? await tx : tx
 		if (typeof res === 'object' && 'errors' in res) throw res.errors[0]
+	} catch (error) {
+		return { ...parseError(error), error }
+	}
+	if (!client)
+		throw new Error(
+			"You need to pass a client if the result of the promise is a transaction hash, receipt or call result that didn't throw",
+		)
+	let receipt: TransactionReceipt | undefined
+	if (typeof res === 'string' && isHex(res)) {
+		try {
+			receipt = await getTransactionReceipt(client, { hash: res })
+		} catch (error) {
+			// Transport errors are not EVM outcomes, even if their message mentions a revert.
+			return { isRevert: false, isError: true, revertReason: undefined, error }
+		}
+	} else if (typeof res === 'object' && 'status' in res && 'transactionHash' in res) {
+		receipt = res
+	}
+	if (receipt?.status === 'reverted') return recoverMinedRevert(client, receipt)
+	return { isRevert: false, isError: false, revertReason: undefined, error: undefined }
+}
 
-		// If it didn't, we'll need a client
-		if (!client)
-			throw new Error(
-				"You need to pass a client if the result of the promise is a transaction hash, receipt or call result that didn't throw",
+const unknownRevert = (reason: string, error?: unknown) => ({
+	isRevert: true,
+	isError: false,
+	rawRevertData: undefined,
+	decodedRevertData: undefined,
+	revertString: undefined,
+	revertReason: `unknown reason (${reason})`,
+	error,
+})
+
+// A mined receipt decides the outcome. Replaying against latest state can only
+// supply additional detail, and can even succeed after the original revert.
+const recoverMinedRevert = async (client: Client, receipt: TransactionReceipt) => {
+	let transaction
+	try {
+		transaction = await getTransaction(client, { hash: receipt.transactionHash })
+	} catch (error) {
+		return unknownRevert('transaction lookup failed', error)
+	}
+	try {
+		await estimateGas(client, {
+			account: transaction.from,
+			to: transaction.to,
+			data: transaction.input,
+			value: transaction.value,
+		})
+	} catch (error) {
+		if (
+			error instanceof ViemBaseError &&
+			error.walk(
+				(cause) =>
+					cause instanceof ExecutionRevertedError ||
+					cause instanceof ContractFunctionRevertedError ||
+					cause instanceof RevertError,
 			)
-
-		const txReceipt =
-			typeof res === 'object' && 'status' in res
-				? (res as TransactionReceipt)
-				: typeof res === 'string' && isHex(res)
-					? await getTransactionReceipt(client, { hash: res })
-					: undefined
-		if (txReceipt) await maybeThrowErrorFromTxReceipt(client, txReceipt)
-
-		// Re-running the transaction only recovers the revert reason. It uses the latest state and no gas limit, so it
-		// can succeed for a transaction that did revert. The receipt decides the outcome.
-		if (txReceipt?.status === 'reverted') {
-			return {
-				isRevert: true,
-				isError: false,
-				rawRevertData: undefined,
-				decodedRevertData: undefined,
-				revertString: undefined,
-				revertReason: 'unknown reason (re-running the transaction on the latest state did not revert)',
-				error: undefined,
+		) {
+			try {
+				const parsed = parseError(error)
+				if (parsed.isRevert) return { ...parsed, error }
+			} catch (decodeError) {
+				return unknownRevert('invalid revert data', decodeError)
 			}
 		}
-
-		return {
-			isRevert: false,
-			isError: false,
-			revertReason: undefined,
-			error: undefined,
-		}
-	} catch (error) {
-		// Bubble the error up to the test if it's missing a client
-		if (error instanceof Error && error.message.includes('You need to pass a client')) throw error
-		return {
-			...parseError(error),
-			error,
-		}
+		return unknownRevert('reason lookup failed', error)
 	}
+	return unknownRevert('re-running the transaction on the latest state did not revert')
 }
 
 const parseError = (error: unknown) => {
@@ -101,31 +126,6 @@ const parseError = (error: unknown) => {
 		revertString,
 		revertReason,
 	}
-}
-
-const maybeThrowErrorFromTxReceipt = async (client: Client, txReceipt: TransactionReceipt) => {
-	if (txReceipt.status === 'success') return
-	const tx = await getTransaction(client, { hash: txReceipt.transactionHash })
-	await estimateGas(client, { account: tx.from, to: tx.to, data: tx.input, value: tx.value })
-
-	// TODO: we should use that for better accuracy (fork the block to reexecute the tx) but rn this errors with:
-	// State root for 0x... does not exist
-	// const forkClient = createClient({
-	//   transport: createTevmTransport({
-	//     fork: {
-	//       transport: client
-	//     }
-	//   })
-	// })
-	// const callTraceResult = await forkClient.transport.tevm.request({
-	//   method: "debug_traceTransaction",
-	//   params: [{ transactionHash: txReceipt.transactionHash }],
-	// });
-
-	// // Then something like
-	// if (callTraceResult.trace.failed) {
-	//   throw callTraceResult.execResult.exceptionError // add callTraceResult.trace.returnValue so we can decode
-	// }
 }
 
 // End goal here is to extract either:
@@ -166,7 +166,7 @@ const REVERT_STRING_SELECTOR = '0x08c379a0'
 
 const extractRevertStringAndReason = (rawData?: Hex, decodedData?: DecodeErrorResultReturnType) => {
 	const revertString = decodeRevertString(rawData, decodedData)
-	if (revertString) return { revertString, revertReason: `revert: ${revertString}` }
+	if (revertString !== undefined) return { revertString, revertReason: `revert: ${revertString}` }
 
 	const revertReason = formatNonStringRevertReason(rawData, decodedData)
 	if (revertReason) return { revertString: undefined, revertReason }

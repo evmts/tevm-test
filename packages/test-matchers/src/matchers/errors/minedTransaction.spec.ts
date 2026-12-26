@@ -20,13 +20,14 @@ const reverted = pad('0x02')
 
 // JSON-RPC answers of a node that mined one successful and one reverted transaction. A receipt only says
 // that a transaction failed, so the revert data has to come from re-running the same call.
-const createNodeClient = (revertData: Hex) => {
+const createNodeClient = (revertData: Hex, failingMethod?: string) => {
 	const input = '0xc0ffee00'
 	const value = '0x7'
 	return createClient({
 		transport: custom(
 			{
 				request: async ({ method, params }) => {
+					if (method === failingMethod) throw gatewayError()
 					if (method === 'eth_getTransactionReceipt') {
 						return {
 							blockHash,
@@ -78,6 +79,22 @@ const createNodeClient = (revertData: Hex) => {
 
 const errorString = (reason: string): Hex => `0x08c379a0${encodeAbiParameters([{ type: 'string' }], [reason]).slice(2)}`
 
+// Contains "revert" and decodable data, but is not an EVM execution revert.
+const gatewayError = () =>
+	Object.assign(new Error('gateway reverted the connection'), {
+		code: -32603,
+		data: errorString('fabricated'),
+	})
+
+const rejection = async (assertion: PromiseLike<unknown>): Promise<Error> => {
+	try {
+		await assertion
+	} catch (error) {
+		return error as Error
+	}
+	throw new Error('Expected the assertion to reject')
+}
+
 describe('revert matchers with an already mined transaction', () => {
 	it('reports a mined revert from its hash or its receipt', async () => {
 		const client = createNodeClient(errorString('paused'))
@@ -113,5 +130,66 @@ describe('revert matchers with an already mined transaction', () => {
 		await expect(
 			expect(reverted).toBeRevertedWithError(client, { abi }, 'InsufficientBalance').withErrorArgs(9n, 5n),
 		).rejects.toThrow('Expected transaction to revert with the specified arguments')
+	})
+	it('treats an empty revert string as a revert string', async () => {
+		const client = createNodeClient(errorString(''))
+
+		await expect(reverted).toBeRevertedWithString(client, '')
+		await expect(reverted).not.toBeRevertedWithString(client, 'other')
+		await expect(succeeded).not.toBeRevertedWithString(client, '')
+
+		const error = await rejection(expect(reverted).not.toBeReverted(client))
+		expect(error.message).toContain('Expected transaction not to be reverted')
+		expect(error.message).not.toContain('custom error')
+	})
+
+	it('does not treat missing revert data as an empty string', async () => {
+		const client = createNodeClient('0x')
+
+		await expect(reverted).toBeReverted(client)
+		await expect(reverted).not.toBeRevertedWithString(client, '')
+	})
+
+	it.each(['eth_getTransactionByHash', 'eth_estimateGas'])(
+		'keeps a mined revert without inventing a reason when %s fails',
+		async (method) => {
+			const client = createNodeClient(errorString('paused'), method)
+			const receipt = await getTransactionReceipt(client, { hash: reverted })
+
+			await expect(reverted).toBeReverted(client)
+			await expect(receipt).toBeReverted(client)
+			for (const reason of ['', 'paused', 'fabricated']) {
+				await expect(reverted).not.toBeRevertedWithString(client, reason)
+			}
+
+			const error = await rejection(expect(reverted).not.toBeReverted(client))
+			expect(error.message).toContain('Expected transaction not to be reverted')
+			expect(error.message).toContain('unknown reason')
+			expect(error.message).not.toContain('did not revert')
+			expect(error.message).not.toContain('fabricated')
+			expect(error.message).not.toContain('custom error')
+		},
+	)
+
+	it('propagates a receipt failure through positive and negated matchers', async () => {
+		const client = createNodeClient(errorString('paused'), 'eth_getTransactionReceipt')
+
+		for (const assertion of [
+			() => expect(reverted).toBeReverted(client),
+			() => expect(reverted).not.toBeReverted(client),
+			() => expect(reverted).toBeRevertedWithString(client, 'fabricated'),
+			() => expect(reverted).not.toBeRevertedWithString(client, 'fabricated'),
+		]) {
+			const error = await rejection(assertion())
+			expect(error.message).toContain('a different error was thrown')
+			expect(error.message).not.toContain('fabricated')
+			expect(String(error.cause)).toContain('gateway reverted the connection')
+		}
+	})
+
+	it('keeps the mined failure when revert data is incomplete', async () => {
+		const client = createNodeClient('0x08c379a0ff')
+		await expect(reverted).toBeReverted(client)
+		await expect(reverted).not.toBeRevertedWithString(client, '')
 	})
 })

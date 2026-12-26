@@ -192,14 +192,14 @@ await expect(receipt)
 ### Error Matchers
 
 #### `toBeReverted(client?)`
-Tests if a transaction reverted for any reason.
+Tests if a transaction reverted for any reason. A reverted receipt is conclusive even when replay cannot recover the reason. If fetching the receipt itself fails, both positive and negated assertions report the lookup error.
 ```typescript
 await expect(writeContract(client, contract.write.failingFunction()))
   .toBeReverted(client)
 ```
 
 #### `toBeRevertedWithString(client, message)`
-Tests for specific revert string messages.
+Tests for specific revert string messages. An empty string matches an explicit `Error("")`. Missing or undecodable replay data does not match an empty string.
 ```typescript
 await expect(writeContract(client, contract.write.requirePositive(-1)))
   .toBeRevertedWithString(client, 'Amount must be positive')
