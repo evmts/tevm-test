@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SnapshotManager } from './SnapshotManager.js'
 
 describe('SnapshotManager', () => {
@@ -336,5 +336,38 @@ describe('SnapshotManager', () => {
 			await Promise.all(saves)
 			expect(disk()).toEqual(reference)
 		}
+	})
+
+	it('saves new entries when cleanup removes a file just before the read', async () => {
+		seed({ old: 1 })
+		const read = fs.readFileSync
+		const hook = vi.spyOn(fs, 'readFileSync').mockImplementationOnce((file, encoding) => {
+			fs.unlinkSync(snapshotPath)
+			return read(file, encoding)
+		})
+		try {
+			manager.set('new', 2)
+			await manager.save()
+		} finally {
+			hook.mockRestore()
+		}
+		expect(disk()).toEqual({ new: 2 })
+	})
+
+	it('does not replace the snapshot on a read error other than a missing file', async () => {
+		seed({ old: 1 })
+		const error = Object.assign(new Error('disk error'), { code: 'EIO' })
+		const hook = vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
+			throw error
+		})
+		try {
+			manager.set('new', 2)
+			await expect(manager.save()).rejects.toBe(error)
+		} finally {
+			hook.mockRestore()
+		}
+		expect(disk()).toEqual({ old: 1 })
+		await manager.save()
+		expect(disk()).toEqual({ old: 1, new: 2 })
 	})
 })

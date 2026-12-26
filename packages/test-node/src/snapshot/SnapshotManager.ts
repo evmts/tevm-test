@@ -49,8 +49,14 @@ export class SnapshotManager {
 	}
 
 	private load(): Map<string, unknown> {
-		if (!fs.existsSync(this.snapshotPath)) return new Map()
-		const content = fs.readFileSync(this.snapshotPath, 'utf-8')
+		let content: string
+		try {
+			content = fs.readFileSync(this.snapshotPath, 'utf-8')
+		} catch (error) {
+			// Fixture cleanup may remove the file immediately before this read.
+			if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') return new Map()
+			throw error
+		}
 		if (!content.trim()) return new Map()
 		const data: unknown = JSON.parse(content)
 		if (data === null || typeof data !== 'object' || Array.isArray(data)) {
