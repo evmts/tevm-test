@@ -23,6 +23,77 @@
 ;;   | 	TCommon extends Common & Chain = Common & Chain,
 ;;   | 	TAccountOrAddress extends Account | Address | undefined = undefined,
 ;;   | 	TRpcSchema extends RpcSchema | undefined = TevmRpcSchema,
+;;   | >(
+;;   | 	options: TestSnapshotClientOptions<TCommon, TAccountOrAddress, TRpcSchema>,
+;;   | ): TestSnapshotClient<TCommon, TAccountOrAddress> => {
+;;   | 	// Validate fork transport is provided
+;;   | 	const forkTransport = options.fork?.transport
+;;   | 	if (!forkTransport) {
+;;   | 		throw new Error('Fork transport is required in options.fork.transport')
+;;   | 	}
+;;   |
+;;   | 	// Create snapshot manager
+;;   | 	const snapshotManager = new SnapshotManager(options.test?.resolveSnapshotPath)
+;;   |
+;;   | 	// Create TEVM client with cached transport
+;;   | 	const autosave = options.test?.autosave ?? 'onRequest'
+;;   | 	const client = createMemoryClient({
+;;   | 		...options,
+;;   | 		fork: {
+;;   | 			...options.fork,
+;;   | 			// Create a transport with a request function that handles caching
+;;   | 			transport: createCachedTransport(forkTransport, snapshotManager, autosave),
+;;   | 		},
+;;   | 	})
+;;   | 	// @ts-expect-error - TODO: fix this, likely in some change we made to yParity inconsistent with view we didn't detect before
+;;   | 	const server = createServer(client)
+;;   |
+;;   | 	let rpcUrl = ''
+;;   | 	let serverStarted = false
+;;   |
+;;   | 	// Return the extended client
+;;   | 	return client.extend(() => ({
+;;   | 		server: {
+;;   | 			http: server,
+;;   | 			get rpcUrl() {
+;;   | 				return rpcUrl
+;;   | 			},
+;;   | 			start: async () => {
+;;   | 				if (serverStarted) return
+;;   |
+;;   | 				return new Promise<void>((resolve, reject) => {
+;;   | 					server.once('error', reject)
+;;   | 					server.once('listening', resolve)
+;;   |
+;;   | 					server.listen(0, 'localhost', () => {
+;;   | 						const address = server.address() as AddressInfo
+;;   | 						rpcUrl = `http://localhost:${address.port}`
+;;   | 						serverStarted = true
+;;   | 						resolve()
+;;   | 					})
+;;   | 				})
+;;   | 			},
+;;   | 			stop: async () => {
+;;   | 				if (autosave === 'onStop') await snapshotManager.save()
+;;   | 				if (!serverStarted) return
+;;   |
+;;   | 				await new Promise<void>((resolve, reject) => {
+;;   | 					server.close((err) => {
+;;   | 						if (err) {
+;;   | 							reject(err)
+;;   | 						} else {
+;;   | 							serverStarted = false
+;;   | 							resolve()
+;;   | 						}
+;;   | 					})
+;;   | 				})
+;;   | 			},
+;;   | 		},
+;;   | 		saveSnapshots: async (): Promise<void> => {
+;;   | 			await snapshotManager.save()
+;;   | 		},
+;;   | 	}))
+;;   | }
 ;; --- pnpm-lock.yaml (@tevm/node resolved to 1.0.0-rc.151)
 ;; --- pnpm-lock.yaml (@tevm/actions resolved to 1.0.0-rc.151)
 ;; ==========================================================================

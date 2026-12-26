@@ -13,6 +13,36 @@
 ;;   | 	TTransportType extends string = string,
 ;;   | 	TRpcAttributes = Record<string, any>,
 ;;   | 	TEip1193RequestFn extends EIP1193RequestFn = EIP1193RequestFn,
+;;   | >(
+;;   | 	originalTransport: Transport<TTransportType, TRpcAttributes, TEip1193RequestFn> | { request: TEip1193RequestFn },
+;;   | 	snapshotManager: SnapshotManager,
+;;   | 	autosave: SnapshotAutosaveMode,
+;;   | ): { request: TEip1193RequestFn } => {
+;;   | 	// A provider method may read connection state through its receiver.
+;;   | 	const provider = 'request' in originalTransport ? originalTransport : originalTransport({})
+;;   |
+;;   | 	return {
+;;   | 		request: async (_params, options) => {
+;;   | 			const params = _params as EIP1193Parameters<EIP1474Methods> & { jsonrpc: string }
+;;   | 			// If it's not a cached method, pass through to original
+;;   | 			if (!isCachedJsonRpcMethod(params)) return provider.request(params, options)
+;;   |
+;;   | 			// Generate cache key
+;;   | 			const cacheKey = ethMethodToCacheKey(params.method)(params)
+;;   |
+;;   | 			// Check if we have a cached response
+;;   | 			if (snapshotManager.has(cacheKey)) return snapshotManager.get(cacheKey)
+;;   |
+;;   | 			// Otherwise fetch and cache the response
+;;   | 			const response = await provider.request(params, options)
+;;   | 			snapshotManager.set(cacheKey, response)
+;;   |
+;;   | 			if (autosave === 'onRequest') await snapshotManager.save()
+;;   |
+;;   | 			return response
+;;   | 		},
+;;   | 	} as { request: TEip1193RequestFn }
+;;   | }
 ;; --- packages/test-node/src/snapshot/SnapshotManager.ts (SnapshotManager.get)
 ;;   | 	get(key: string): any | undefined {
 ;;   | 		return this.snapshots.get(key)

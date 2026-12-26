@@ -162,6 +162,12 @@ def _statement_end(text: str, start: int) -> int:
                 if text[k:eol].strip():
                     break
                 k = eol + 1
+            # Biome puts the closing generic delimiter at column zero, immediately
+            # before the parameter list. Continue into that list without treating
+            # comparisons or arrow tokens elsewhere as balanced angle brackets.
+            if k < n and re.match(r"^\s*>[ \t]*\(", text[k:eol]):
+                i = k
+                continue
             if k >= n or _indent_of(text[k : text.find("\n", k) if text.find("\n", k) != -1 else n]) <= base_indent:
                 return i
         i += 1
@@ -1032,6 +1038,19 @@ def self_test() -> List[str]:
     expect("param === 'earliest')" in arrow and "isStaticTxParams" not in arrow, "multi-line arrows are extracted whole")
     _, fn = extract_span(SourceRef(TO_BE_HEX, "toBeHex"))
     expect(fn.rstrip().endswith("}") and "Expected ${received} to be" in fn, "functions with template literals are extracted")
+
+    for path, name, marker in [
+        (CACHED_TRANSPORT, "createCachedTransport", "snapshotManager.set("),
+        (SNAPSHOT_CLIENT, "createTestSnapshotClient", "createMemoryClient("),
+    ]:
+        generic = SourceRef(path, name)
+        code = read_source(path)
+        _, body = extract_span(generic, code)
+        expect(marker in body and body.rstrip().endswith("}"), f"{name}: complete generic body")
+        edited = code.replace(marker, "changedCall(")
+        expect(span_hash(generic, edited) != span_hash(generic, code), f"{name}: body edits change pin")
+        neighbor = code + "\nexport const unrelated = () => 1\n"
+        expect(span_hash(generic, neighbor) == span_hash(generic, code), f"{name}: excludes next declaration")
 
     # 7. The solver wiring fails closed: a false claim is not reported `unsat`,
     #    and garbage input is an error.
