@@ -42,7 +42,7 @@ namespace TevmTestVerify
   Snapshot.wf_snapshot Snapshot.wf_revertTo
 
 #assert_axioms
-  RpcCache.hit RpcCache.miss RpcCache.passthrough RpcCache.cache_stable
+  RpcCache.hit RpcCache.miss RpcCache.pending RpcCache.passthrough RpcCache.cache_stable
   RpcCache.replay_deterministic RpcCache.replay_ignores_upstream RpcCache.calls_monotone
   RpcCache.transparent
   RpcCache.merge_preserves RpcCache.later_edit_wins RpcCache.retry_equivalent RpcCache.disjoint_commute

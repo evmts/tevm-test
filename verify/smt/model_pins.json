@@ -18,7 +18,7 @@
 	"packages/test-node/src/snapshot/SnapshotManager.ts::SnapshotManager.save": "8e6c0cc931778bf5",
 	"packages/test-node/src/snapshot/SnapshotManager.ts::SnapshotManager.set": "eee66e1a1c6897fc",
 	"packages/test-node/src/snapshot/SnapshotManager.ts::SnapshotManager.write": "b785181029b05938",
-	"packages/test-node/src/snapshot/createCachedTransport.ts::createCachedTransport": "b04685f242d263d0",
+	"packages/test-node/src/snapshot/createCachedTransport.ts::createCachedTransport": "9886deb6de364d7d",
 	"pnpm-lock.yaml::@tevm/actions": "eef3c7210f7f5a98",
 	"pnpm-lock.yaml::@tevm/node": "eef3c7210f7f5a98",
 	"pnpm-lock.yaml::@tevm/state": "eef3c7210f7f5a98",

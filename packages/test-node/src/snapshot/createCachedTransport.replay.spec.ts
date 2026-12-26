@@ -74,4 +74,50 @@ describe('replaying recorded responses from disk', () => {
 		await expect(client.request(code as never, options)).resolves.toBe(provider.value)
 		await expect(client.request({ method: 'eth_blockNumber' }, options)).resolves.toBe(provider.value)
 	})
+
+	describe.each(['eth_getTransactionReceipt', 'eth_getUserOperationReceipt'])('%s', (method) => {
+		const hash = `0x${'12'.repeat(32)}`
+		const req = { jsonrpc: '2.0', method, params: [hash] }
+		const mined = { transactionHash: hash, status: '0x1' }
+		it('polls through pending results and replays the first mined receipt offline', async () => {
+			const upstream = vi
+				.fn<() => Promise<unknown>>()
+				.mockResolvedValueOnce(null)
+				.mockResolvedValueOnce(null)
+				.mockResolvedValue(mined)
+			const writer = startRun(upstream)
+			expect(await writer.request(req as never)).toBeNull()
+			expect(fs.existsSync(path.join(dir, 'run.snap.json'))).toBe(false)
+			expect(await writer.request(req as never)).toBeNull()
+			expect(await writer.request(req as never)).toEqual(mined)
+			expect(await writer.request(req as never)).toEqual(mined)
+			expect(upstream).toHaveBeenCalledTimes(3)
+			const offline = vi.fn(async () => Promise.reject(new Error('offline')))
+			expect(await startRun(offline).request(req as never)).toEqual(mined)
+			expect(offline).not.toHaveBeenCalled()
+		})
+		it('refreshes pending entries recorded by previous versions', async () => {
+			const key = JSON.stringify(['2.0', method, hash])
+			fs.writeFileSync(path.join(dir, 'run.snap.json'), JSON.stringify({ [key]: null }))
+			const upstream = vi.fn(async () => mined)
+			expect(await startRun(upstream).request(req as never)).toEqual(mined)
+			expect(JSON.parse(fs.readFileSync(path.join(dir, 'run.snap.json'), 'utf8'))).toEqual({ [key]: mined })
+			expect(await startRun(upstream).request(req as never)).toEqual(mined)
+			expect(upstream).toHaveBeenCalledTimes(1)
+		})
+		it('never lets a late pending response replace a mined receipt', async () => {
+			let release!: () => void
+			const pending = new Promise<null>((resolve) => {
+				release = () => resolve(null)
+			})
+			const upstream = vi.fn<() => Promise<unknown>>().mockReturnValueOnce(pending).mockResolvedValue(mined)
+			const writer = startRun(upstream)
+			const early = writer.request(req as never)
+			expect(await writer.request(req as never)).toEqual(mined)
+			release()
+			expect(await early).toBeNull()
+			expect(await writer.request(req as never)).toEqual(mined)
+			expect(upstream).toHaveBeenCalledTimes(2)
+		})
+	})
 })

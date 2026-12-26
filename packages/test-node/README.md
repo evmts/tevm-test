@@ -311,6 +311,13 @@ const client = createTestSnapshotClient({
 
 // Snapshots saved to custom-snapshots/my-test.snap.json
 ```
+### Polling for receipts
+
+A pending `eth_getTransactionReceipt` or `eth_getUserOperationReceipt` can return
+`null`. The transport asks upstream again on the next poll, including when an
+older file contains a pending receipt. Once a receipt arrives, it can replay
+offline. Stable null results for other cacheable methods still replay.
+
 ### Sharing a snapshot file
 
 Transports using one loaded copy of `@tevm/test-node` can save to the same path.

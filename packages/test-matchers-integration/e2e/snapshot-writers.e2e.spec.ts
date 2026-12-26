@@ -131,4 +131,25 @@ describe('@tevm/test-node built ESM consumer', () => {
 			expect(receivers[1]).toBe(provider)
 		},
 	)
+
+	it('polls until a mined receipt is available and replays it on a fresh connection', async () => {
+		const hash: Hex = `0x${'12'.repeat(32)}`
+		const req = { method: 'eth_getTransactionReceipt', params: [hash] } as const
+		const mined = { transactionHash: hash, status: '0x1' }
+		const upstream = mockUpstream()
+		let polls = 0
+		const source = {
+			request: async (args: Args) => {
+				if (args.method !== 'eth_getTransactionReceipt') return upstream.request(args)
+				if (++polls > 2) throw new Error('unexpected receipt lookup')
+				return polls === 1 ? null : mined
+			},
+		}
+		const client = connect(source)
+		expect(await client.request(req)).toBeNull()
+		expect(await client.request(req)).toEqual(mined)
+		await client.saveSnapshots()
+		expect(await connect(source).request(req)).toEqual(mined)
+		expect(polls).toBe(2)
+	})
 })

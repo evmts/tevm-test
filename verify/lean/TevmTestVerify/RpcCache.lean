@@ -1,16 +1,20 @@
 /-
 JSON-RPC snapshot cache semantics of `createCachedTransport` + `SnapshotManager`.
 
-Production code:
+Production sources and pseudocode:
   `packages/test-node/src/snapshot/createCachedTransport.ts`
   `packages/test-node/src/snapshot/SnapshotManager.ts` (`has` / `get` / `set`)
 
     if (!isCachedJsonRpcMethod(params)) return provider.request(params, options)
     const cacheKey = ethMethodToCacheKey(params.method)(params)
-    if (snapshotManager.has(cacheKey)) return snapshotManager.get(cacheKey)
+    if (hasRecordableResponse(cacheKey)) return snapshotManager.get(cacheKey)
     const response = await provider.request(params, options)
-    snapshotManager.set(cacheKey, response)
+    if (recordable(r, response)) snapshotManager.set(cacheKey, response)
     return response
+
+The logical cache contains replayable entries. Legacy null receipts are treated
+as absent. A null result on a non-receipt method may still be a replayable value.
+The model describes sequential requests, with a separate per-path merge below.
 
 The upstream is modeled as a function of the *call index* and the request, so it
 may answer the same request differently on every call (a live chain does).
@@ -32,6 +36,8 @@ structure Config (R K V : Type) where
   key : R → K
   /-- Upstream transport: answer of the `n`-th upstream call for a request. -/
   upstream : Nat → R → V
+  /-- A pending null receipt is not recordable. -/
+  recordable : R → V → Bool := fun _ _ => true
 
 /-- `SnapshotManager.set`. -/
 def insert {K V : Type} [DecidableEq K] (c : K → Option V) (k : K) (v : V) : K → Option V :=
@@ -45,7 +51,8 @@ def request {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) 
     | some v => (s, v)
     | none =>
       let v := cfg.upstream s.calls r
-      ({ cache := insert s.cache (cfg.key r) v, calls := s.calls + 1 }, v)
+      let updated := if cfg.recordable r v then insert s.cache (cfg.key r) v else s.cache
+      ({ cache := updated, calls := s.calls + 1 }, v)
   else
     ({ cache := s.cache, calls := s.calls + 1 }, cfg.upstream s.calls r)
 
@@ -63,13 +70,21 @@ theorem hit {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) 
     request cfg s r = (s, v) := by
   simp [request, hc, hk]
 
-/-- **Cache miss.** Exactly one upstream call, and its response is recorded under the key. -/
+/-- **Recordable cache miss.** Exactly one upstream call, and its response is recorded under the key. -/
 theorem miss {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) (r : R)
-    (hc : cfg.cacheable r = true) (hk : s.cache (cfg.key r) = none) :
+    (hc : cfg.cacheable r = true) (hk : s.cache (cfg.key r) = none)
+    (hr : cfg.recordable r (cfg.upstream s.calls r) = true) :
     (request cfg s r).2 = cfg.upstream s.calls r ∧
       (request cfg s r).1.calls = s.calls + 1 ∧
       (request cfg s r).1.cache (cfg.key r) = some (cfg.upstream s.calls r) := by
-  simp [request, hc, hk, insert]
+  simp [request, hc, hk, hr, insert]
+
+/-- A pending receipt returns upstream's answer without recording a cache hit. -/
+theorem pending {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) (r : R)
+    (hc : cfg.cacheable r = true) (hk : s.cache (cfg.key r) = none)
+    (hr : cfg.recordable r (cfg.upstream s.calls r) = false) :
+    request cfg s r = ({ s with calls := s.calls + 1 }, cfg.upstream s.calls r) := by
+  simp [request, hc, hk, hr]
 
 /-- **Pass-through.** Uncacheable requests always reach upstream and never write the cache. -/
 theorem passthrough {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) (r : R)
@@ -90,13 +105,12 @@ theorem cache_stable_step {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s
   · split
     · exact hk
     · rename_i hnone
-      simp only [insert]
-      split
-      · rename_i heq
-        subst heq
-        rw [hnone] at hk
+      have hne : k ≠ cfg.key r := by
+        intro h
+        rw [h, hnone] at hk
         cases hk
-      · exact hk
+      by_cases hr : cfg.recordable r (cfg.upstream s.calls r) = true <;>
+        simp [hr, insert, hne, hk]
   · exact hk
 
 /-- A recorded entry survives any trace of later requests. -/
@@ -108,32 +122,36 @@ theorem cache_stable {R K V : Type} [DecidableEq K] (cfg : Config R K V) (rs : L
     intro s k v hk
     exact ih (request cfg s r).1 k v (cache_stable_step cfg s r k v hk)
 
-/-- After any cacheable request, its key is recorded with the response that was returned. -/
+/-- After a cacheable request with a recordable answer, its key is recorded with the response that was returned. -/
 theorem recorded_after_request {R K V : Type} [DecidableEq K] (cfg : Config R K V)
-    (s : State K V) (r : R) (hc : cfg.cacheable r = true) :
+    (s : State K V) (r : R) (hc : cfg.cacheable r = true)
+    (hr : cfg.recordable r (request cfg s r).2 = true) :
     (request cfg s r).1.cache (cfg.key r) = some (request cfg s r).2 := by
   unfold request
   simp only [hc, ite_true]
   split
   · rename_i v hv
     exact hv
-  · simp [insert]
+  · rename_i hnone
+    simp [request, hc, hnone] at hr
+    simp [insert, hr]
 
 /--
 **Deterministic replay (AGENTS.md invariant 1).** Once a cacheable request has
-been answered, every later request with the same cache key returns that same
+received a recordable answer, every later request with the same cache key returns that same
 response and makes no upstream call, whatever happened in between and however
 the upstream's answers changed.
 -/
 theorem replay_deterministic {R K V : Type} [DecidableEq K] (cfg : Config R K V)
     (s : State K V) (r : R) (between : List R) (r' : R)
     (hc : cfg.cacheable r = true) (hc' : cfg.cacheable r' = true)
-    (hkey : cfg.key r' = cfg.key r) :
+    (hkey : cfg.key r' = cfg.key r)
+    (hr : cfg.recordable r (request cfg s r).2 = true) :
     let s₁ := (request cfg s r).1
     let s₂ := runState cfg s₁ between
     request cfg s₂ r' = (s₂, (request cfg s r).2) := by
   intro s₁ s₂
-  have h1 : s₁.cache (cfg.key r) = some (request cfg s r).2 := recorded_after_request cfg s r hc
+  have h1 : s₁.cache (cfg.key r) = some (request cfg s r).2 := recorded_after_request cfg s r hc hr
   have h2 : s₂.cache (cfg.key r) = some (request cfg s r).2 :=
     cache_stable cfg between s₁ (cfg.key r) (request cfg s r).2 h1
   exact hit cfg s₂ r' (request cfg s r).2 hc' (by rw [hkey]; exact h2)
@@ -186,13 +204,16 @@ theorem transparent {R K V : Type} [DecidableEq K] (cfg : Config R K V) (answer 
       exact ⟨hinv r v hv, hinv⟩
     · refine ⟨hpure s.calls r, ?_⟩
       intro r' v hv
-      simp only [insert] at hv
-      split at hv
-      · rename_i heq
-        cases hv
-        rw [hpure]
-        exact hsound r r' heq.symm
-      · exact hinv r' v hv
+      by_cases hr : cfg.recordable r (cfg.upstream s.calls r) = true
+      · simp only [hr, ite_true, insert] at hv
+        split at hv
+        · rename_i heq
+          cases hv
+          rw [hpure]
+          exact hsound r r' heq.symm
+        · exact hinv r' v hv
+      · simp only [hr, if_false] at hv
+        exact hinv r' v hv
   · exact ⟨hpure s.calls r, hinv⟩
 
 /-! ### Persistence
@@ -240,5 +261,12 @@ example : (request demo (request demo empty (true, 5)).1 (true, 5)).2 = 0 := rfl
 example : (request demo (request demo empty (true, 5)).1 (true, 5)).1.calls = 1 := rfl
 example : (request demo (request demo empty (false, 5)).1 (false, 5)).2 = 1 := rfl
 example : (request demo (request demo empty (false, 5)).1 (false, 5)).1.calls = 2 := rfl
+
+/-- Poll once while pending, then replay the first mined answer. -/
+def polling : Config (Bool × Nat) Nat Nat :=
+  { demo with recordable := fun r v => !r.1 || v != 0 }
+
+example : (runState polling empty [(true, 5), (true, 5), (true, 5)]).calls = 2 := rfl
+example : (runState polling empty [(true, 5), (true, 5), (true, 5)]).cache 5 = some 1 := rfl
 
 end TevmTestVerify.RpcCache
