@@ -28,6 +28,7 @@ namespace TevmTestVerify
 #assert_axioms
   Hex.value_trim Hex.trim_idem Hex.trim_length_even
   Hex.equalHex_refl Hex.equalHex_symm Hex.equalHex_trans Hex.equalHex_zero_cons
+  Hex.equalHex_trim_left Hex.equalHex_trim_right
   Hex.equalHex_sound Hex.equalHex_complete Hex.equalHex_iff_value_eq Hex.equalHex_nil_iff
 
 #assert_axioms

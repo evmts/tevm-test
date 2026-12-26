@@ -369,4 +369,14 @@ example : trim [0, 0, 1, 2, 3] = [0, 1, 2, 3] := by decide
 example : value [1, 2, 3] = 0x123 := by decide
 example : trim [0, 0] = [0, 0] := by decide
 
+theorem equalHex_trim_left (a b : List Nat) :
+    equalHex (trim a) b = equalHex a b := by
+  unfold equalHex
+  rw [trim_idem]
+
+theorem equalHex_trim_right (a b : List Nat) :
+    equalHex a (trim b) = equalHex a b := by
+  unfold equalHex
+  rw [trim_idem]
+
 end TevmTestVerify.Hex
