@@ -441,7 +441,9 @@ describe('toChangeBalances', () => {
 						amount: amount + 1n,
 					},
 				])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('with a toChangeBalances assertion that fails - some fail', async () => {
@@ -488,7 +490,9 @@ describe('toChangeBalances', () => {
 						amount: 1n,
 					},
 				])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 })

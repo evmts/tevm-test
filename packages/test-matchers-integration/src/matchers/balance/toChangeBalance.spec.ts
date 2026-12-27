@@ -325,7 +325,9 @@ describe('toChangeBalance', () => {
 				)
 				expect(error.actual).toBe(amount)
 				expect(error.expected).toBe(amount + 1n)
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 

@@ -116,7 +116,9 @@ describe('toHaveStorageAt', () => {
 				expect(error.message).toBe(`Expected account ${contract.address} to have storage values at slots: ${slot}`)
 				expect(error.actual).toEqual([{ slot, value: contract.storage[slot]! }])
 				expect(error.expected).toEqual([{ slot, value: expectedValue }])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should provide the correct diff for multiple slots', async () => {
@@ -142,7 +144,9 @@ describe('toHaveStorageAt', () => {
 					{ slot: slot1, value: expectedValue1 },
 					{ slot: slot2, value: expectedValue2 },
 				])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 

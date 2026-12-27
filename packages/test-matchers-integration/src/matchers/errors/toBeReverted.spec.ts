@@ -306,7 +306,9 @@ describe('toBeReverted', () => {
 			} catch (error: any) {
 				expect(error.message).toBe('Expected transaction to be or not be reverted, but a different error was thrown')
 				expect(error.cause._tag).toBe('InsufficientBalance')
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 })

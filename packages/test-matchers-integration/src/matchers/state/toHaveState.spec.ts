@@ -158,7 +158,9 @@ describe('toHaveState', () => {
 					},
 				})
 				expect(error.expected).toMatchObject(expected)
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 

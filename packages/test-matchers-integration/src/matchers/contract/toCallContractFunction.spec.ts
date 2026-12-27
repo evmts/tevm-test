@@ -428,7 +428,9 @@ describe('toCallContractFunction', () => {
 					`transaction calling function with selector ${toFunctionSelector('function setAddress(address)')}`,
 				)
 				expect(error.actual).toStrictEqual([toFunctionSelector('function setNumber(uint256)')])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should provide a helpful error message when the provided arguments do not match', async () => {
@@ -446,7 +448,9 @@ describe('toCallContractFunction', () => {
 				expect(error.message).toBe('Expected transaction to call function with the specified arguments')
 				expect(error.expected).toStrictEqual([200n])
 				expect(error.actual).toStrictEqual({ 0: [100n] }) // we can have multiple calls with various calldata that will be listed here
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should provide a helpful error message when the provided namedarguments do not match', async () => {
@@ -464,7 +468,9 @@ describe('toCallContractFunction', () => {
 				expect(error.message).toBe('Expected transaction to call function with the specified arguments')
 				expect(error.expected).toStrictEqual({ newValue: 200n })
 				expect(error.actual).toStrictEqual({ 0: { newValue: 100n } }) // we can have multiple calls with various calldata that will be listed here
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 })
