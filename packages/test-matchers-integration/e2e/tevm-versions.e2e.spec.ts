@@ -1,5 +1,15 @@
 import { execFile } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
@@ -60,5 +70,36 @@ describe('installed TEVM version set', () => {
 
 	it('gives test-node the same TEVM node as the facade', () => {
 		expect(findPackage('@tevm/node', testNode.dir).dir, installed).toBe(findPackage('@tevm/node', tevm.dir).dir)
+	})
+
+	it.each(family)('$name resolves the same @tevm/errors version as the facade', ({ dir }) => {
+		const errors = findPackage('@tevm/errors', dir)
+		const facadeErrors = findPackage('@tevm/errors', tevm.dir)
+		expect(errors.version, `${installed}; resolved ${errors.dir}, facade uses ${facadeErrors.dir}`).toBe(
+			facadeErrors.version,
+		)
+	})
+})
+
+describe('findPackage', () => {
+	it('falls back to an ancestor node_modules of the real directory behind a symlink', () => {
+		const root = realpathSync(mkdtempSync(join(tmpdir(), 'tevm-versions-')))
+		try {
+			const storeModules = join(root, 'store', 'node_modules')
+			const consumerModules = join(root, 'consumer', 'node_modules')
+			const dependent = join(storeModules, 'dependent')
+			const dependency = join(storeModules, 'dependency')
+			const decoy = join(consumerModules, 'dependency')
+			for (const dir of [dependent, dependency, decoy]) mkdirSync(dir, { recursive: true })
+			writeFileSync(join(dependency, 'package.json'), JSON.stringify({ version: '1.0.0' }))
+			writeFileSync(join(decoy, 'package.json'), JSON.stringify({ version: '2.0.0' }))
+			const link = join(consumerModules, 'dependent')
+			symlinkSync(dependent, link, 'dir')
+
+			// Walking up from the link itself would find the 2.0.0 decoy next to it.
+			expect(findPackage('dependency', link)).toEqual({ name: 'dependency', version: '1.0.0', dir: dependency })
+		} finally {
+			rmSync(root, { recursive: true, force: true })
+		}
 	})
 })

@@ -31,6 +31,11 @@ describe('@tevm/test-utils fixtures', () => {
 		await client.tevmContract({ ...contract.write.set(42n), addToBlockchain: true })
 		const result = await client.tevmContract(contract.read.get())
 		expect(result.data).toBe(42n)
+
+		// Writing zero must clear the previously stored nonzero value.
+		await client.tevmContract({ ...contract.write.set(0n), addToBlockchain: true })
+		const cleared = await client.tevmContract(contract.read.get())
+		expect(cleared.data).toBe(0n)
 	})
 
 	it('preserves revert information from the ErrorContract fixture', async () => {
