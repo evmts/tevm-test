@@ -131,6 +131,14 @@ describe('revert matchers with an already mined transaction', () => {
 			expect(reverted).toBeRevertedWithError(client, { abi }, 'InsufficientBalance').withErrorArgs(9n, 5n),
 		).rejects.toThrow('Expected transaction to revert with the specified arguments')
 	})
+
+	it('accepts custom errors without arguments', async () => {
+		const client = createNodeClient(encodeErrorResult({ abi, errorName: 'Unauthorized' }))
+
+		await expect(reverted).toBeRevertedWithError(client, { abi }, 'Unauthorized').withErrorArgs()
+		await expect(reverted).toBeRevertedWithError(client, { abi }, 'Unauthorized').withErrorNamedArgs({})
+	})
+
 	it('treats an empty revert string as a revert string', async () => {
 		const client = createNodeClient(errorString(''))
 

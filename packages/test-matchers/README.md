@@ -149,6 +149,9 @@ await expect(txHash).toChangeBalances(client, [
 
 #### `toChangeTokenBalance(client, token, account, expectedChange)`
 Tests ERC20 token balance changes. Use `toChangeTokenBalances` for multiple accounts.
+
+The matcher identifies a directly stored balance by probing candidate slots on copies of the node. It compares the values before and after the selected transaction, even if later transfers changed the balance. A missing initial slot counts as zero. Tokens that calculate balances from shares or multiple slots may require a custom assertion.
+
 ```typescript
 await expect(txHash).toChangeTokenBalance(client, tokenAddress, '0x123...', 100n)
 await expect(txHash).toChangeTokenBalance(client, tokenContract, account, -50n)

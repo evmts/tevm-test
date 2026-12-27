@@ -2,14 +2,14 @@ import { contractHandler, dealHandler, deployHandler, setAccountHandler } from '
 import { ERC20 } from '@tevm/contract'
 import { createTevmNode, type TevmNode } from '@tevm/node'
 import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
-import type { Address, Hex } from 'viem'
+import { type Address, type Hex, maxUint256 } from 'viem'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 const sender = PREFUNDED_ACCOUNTS[1].address
 const recipient = PREFUNDED_ACCOUNTS[2].address
 const bystander = PREFUNDED_ACCOUNTS[3].address
 
-// The matchers find an account's balance slot by overwriting traced slots on the caller's node and
+// The matchers find an account's balance slot by overwriting traced slots on an isolated node and
 // re-reading balanceOf. The token's own balanceOf, read outside the matcher, is the oracle here.
 describe('token balance slot discovery', () => {
 	let node: TevmNode
@@ -72,7 +72,7 @@ describe('token balance slot discovery', () => {
 			{ account: sender, amount: -amount },
 			{ account: recipient, amount },
 		])
-		// A failing assertion probes the same slots and must restore them as well.
+		// A failing assertion must leave the same live balances intact.
 		await expect(expect(txHash).toChangeTokenBalance(node, token, recipient, amount + 1n)).rejects.toThrow(
 			`Expected account ${recipient} to change token balance by ${amount + 1n}`,
 		)
@@ -85,6 +85,50 @@ describe('token balance slot discovery', () => {
 		await expect(refund).toChangeTokenBalance(node, token, recipient, 1n - recipientAfter)
 		expect(await balanceOf(recipient)).toBe(1n)
 		expect(await balanceOf(sender)).toBe(senderAfter + recipientAfter - 1n)
+	})
+
+	it('reports the whole amount for an account that held no tokens', async () => {
+		await deal(sender, 1000n)
+		const txHash = await transfer(100n)
+
+		await expect(txHash).toChangeTokenBalance(node, token, recipient, 100n)
+		await expect(txHash).not.toChangeTokenBalance(node, token, recipient, 0n)
+	})
+
+	it('can probe a balance at the uint256 limit', async () => {
+		await deal(sender, 1n)
+		await deal(recipient, maxUint256 - 1n)
+		const txHash = await transfer(1n)
+
+		await expect(txHash).toChangeTokenBalance(node, token, recipient, 1n)
+		expect(await balanceOf(recipient)).toBe(maxUint256)
+	})
+
+	it('measures the asserted transaction after a later one changed the same balances', async () => {
+		await deal(sender, 1000n)
+		await deal(recipient, 500n)
+		const first = await transfer(100n)
+		const second = await transfer(50n)
+
+		await expect(first).toChangeTokenBalances(node, token, [
+			{ account: sender, amount: -100n },
+			{ account: recipient, amount: 100n },
+		])
+		await expect(second).toChangeTokenBalance(node, token, sender, -50n)
+		expect(await balanceOf(sender)).toBe(850n)
+		expect(await balanceOf(recipient)).toBe(650n)
+	})
+
+	it('does not roll back a later balance when checking an unrelated account', async () => {
+		await deal(sender, 1000n)
+		await deal(recipient, 500n)
+		await deal(bystander, 600n)
+		// The first transfer leaves the recipient with 600, the same balance the bystander holds.
+		const first = await transfer(100n)
+		await transfer(100n)
+
+		await expect(first).toChangeTokenBalance(node, token, bystander, 0n)
+		expect(await balanceOf(recipient)).toBe(700n)
 	})
 
 	it('finds balances that a token facade keeps in a separate ledger contract', async () => {

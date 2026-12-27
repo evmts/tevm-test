@@ -1,7 +1,10 @@
 import { anvilSetStorageAtJsonRpcProcedure, contractHandler, type PrestateTraceResult } from '@tevm/actions'
 import { ERC20 } from '@tevm/contract'
 import type { TevmNode } from '@tevm/node'
-import { type Address, type Hex, hexToBigInt, numberToHex } from 'viem'
+import { type Address, type Hex, hexToBigInt, maxUint256, numberToHex } from 'viem'
+
+// The tracer can omit an empty slot or report it as `0x`; both mean zero.
+const storageToBigInt = (value: Hex | undefined) => (!value || value === '0x' ? 0n : hexToBigInt(value))
 
 /**
  * Gets the token balance change for a specific token and address by analyzing storage changes
@@ -9,7 +12,7 @@ import { type Address, type Hex, hexToBigInt, numberToHex } from 'viem'
  * @param tokenAddress - The token contract address
  * @param address - The address to check balance change for
  * @param prestateTrace - The prestate trace containing storage changes
- * @returns The balance change and slot information
+ * @returns The balance change in the traced transaction
  */
 export const getTokenBalanceChange = async (
 	node: TevmNode,
@@ -33,51 +36,35 @@ export const getTokenBalanceChange = async (
 
 	const currentBalance = currentBalanceResponse.data
 
+	// Probe slots on a copy of the node. Later transactions may have changed the traced slots, so
+	// writing traced values back to the caller's node could overwrite its live state.
+	const probeBalance = currentBalance === maxUint256 ? currentBalance - 1n : currentBalance + 1n
+
 	// Iterate through all addresses that have storage changes
 	for (const [contractAddress, traceData] of Object.entries(prestateTrace.post)) {
 		// Skip if no storage changes
 		if (!traceData.storage) continue
 
 		// For each storage slot that was accessed
-		for (const [slot, currentValue] of Object.entries(traceData.storage)) {
-			// A trace can use a quantity such as 0x3e8 or a padded storage word for the same balance.
-			if ((currentValue === '0x' ? 0n : hexToBigInt(currentValue)) !== currentBalance) continue
+		for (const [slot, postValue] of Object.entries(traceData.storage)) {
+			// Isolate every probe. A different slot could control how the contract looks up balances.
+			const scratch = await node.deepCopy()
+			await anvilSetStorageAtJsonRpcProcedure(scratch)({
+				method: 'anvil_setStorageAt',
+				params: [contractAddress as Address, slot as Hex, numberToHex(probeBalance, { size: 32 })],
+				id: 1,
+				jsonrpc: '2.0',
+			})
+			// Explicitly disable transaction creation for read operations
+			const probeResponse = await contractHandler(scratch)({
+				...ERC20.withAddress(tokenAddress).read.balanceOf(address),
+				throwOnFail: false,
+				createTransaction: false,
+			})
 
-			try {
-				// Set to a different value to see if it affects the balance
-				const nextValue = numberToHex(currentBalance + 1n, { size: 32 })
-				await anvilSetStorageAtJsonRpcProcedure(node)({
-					method: 'anvil_setStorageAt',
-					params: [contractAddress as Address, slot as Hex, nextValue],
-					id: 1,
-					jsonrpc: '2.0',
-				})
-
-				// Check if the balance changed - explicitly disable transaction creation for read operations
-				const nextBalanceResponse = await contractHandler(node)({
-					...ERC20.withAddress(tokenAddress).read.balanceOf(address),
-					createTransaction: false,
-				})
-
-				// If balance didn't change, that's not the slot we're looking for
-				if (nextBalanceResponse.data === undefined || nextBalanceResponse.data === currentBalance) continue
-
-				// Get the previous balance from the prestate trace
-				const preSlotValue = prestateTrace.pre[contractAddress as Address]?.storage?.[slot as Hex]
-				if (preSlotValue === undefined) throw new Error('preSlotValue is undefined') // this can't happen as it was in the post state
-
-				const previousBalance = hexToBigInt(preSlotValue)
-				return currentBalance - previousBalance
-			} catch (_) {
-				// If there's an error, we'll try the next slot
-			} finally {
-				// Always restore the original value
-				await anvilSetStorageAtJsonRpcProcedure(node)({
-					method: 'anvil_setStorageAt',
-					params: [contractAddress as Address, slot as Hex, currentValue],
-					id: 1,
-					jsonrpc: '2.0',
-				})
+			if (probeResponse.data === probeBalance) {
+				const preValue = prestateTrace.pre[contractAddress as Address]?.storage?.[slot as Hex]
+				return storageToBigInt(postValue) - storageToBigInt(preValue)
 			}
 		}
 	}

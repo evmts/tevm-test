@@ -44,7 +44,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 
@@ -59,7 +59,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 				{ account: unrelatedAccount, amount: 0n },
 			])
 		})
@@ -73,7 +73,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 
@@ -85,7 +85,7 @@ describe('toChangeTokenBalances', () => {
 			})
 			await expect(txHash).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 
@@ -100,7 +100,7 @@ describe('toChangeTokenBalances', () => {
 
 			await expect(txReceipt).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 	})
@@ -115,7 +115,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract.address, [
 				{ account: sender.address, amount: -amount },
-				{ account: recipient.address, amount: 0n },
+				{ account: recipient.address, amount },
 			])
 		})
 
@@ -128,7 +128,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: (-amount).toString() },
-				{ account: recipient, amount: '0' },
+				{ account: recipient, amount: amount.toString() },
 			])
 		})
 
@@ -143,7 +143,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -smallAmount },
-				{ account: recipient, amount: 0 },
+				{ account: recipient, amount: smallAmount },
 			])
 		})
 	})
@@ -238,7 +238,7 @@ describe('toChangeTokenBalances', () => {
 					}),
 				).not.toChangeTokenBalances(node, tokenContract, [
 					{ account: sender.address, amount: -amount },
-					{ account: recipient.address, amount: 0n },
+					{ account: recipient.address, amount },
 				]),
 			).rejects.toThrowError(
 				'Expected transaction not to change token balances by the specified amounts, but all of them passed',
@@ -278,7 +278,7 @@ describe('toChangeTokenBalances', () => {
 				)
 				expect(error.actual).toEqual([
 					{ account: sender.address, amount: -amount },
-					{ account: recipient.address, amount: 0n },
+					{ account: recipient.address, amount },
 				])
 				expect(error.expected).toEqual([
 					{ account: sender.address, amount: -amount },
