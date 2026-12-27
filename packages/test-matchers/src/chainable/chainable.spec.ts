@@ -222,6 +222,18 @@ describe('chainable matchers', () => {
 		await expect(Promise.resolve('0x123')).toResolveToStringChainable().toBeHexChainable()
 	})
 
+	it('chains async matchers and preserves the first failure', async () => {
+		await expect(Promise.resolve('hello')).toResolveToStringChainable().toResolveToStringChainable()
+
+		await expect(() =>
+			expect(Promise.resolve(123)).toResolveToStringChainable().toResolveToStringChainable(),
+		).rejects.toThrow('Expected promise to resolve to a string but got: number')
+
+		await expect(() =>
+			expect(Promise.resolve('hello')).toResolveToStringChainable().not.toResolveToStringChainable(),
+		).rejects.toThrow('Expected promise not to resolve to a string but got: hello')
+	})
+
 	it('async error handling', async () => {
 		await expect(() => expect(Promise.resolve(123)).toResolveToStringChainable()).rejects.toThrow(
 			'Expected promise to resolve to a string but got: number',

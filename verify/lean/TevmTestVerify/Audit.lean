@@ -51,5 +51,6 @@ namespace TevmTestVerify
   CacheKey.static_resolve_stable CacheKey.dynamic_tags_not_static
   CacheKey.latest_is_head_dependent CacheKey.unlabeled_collision
   CacheKey.lookup_encode CacheKey.encode_injective
+  CacheKey.encode_append CacheKey.encode_append_injective
 
 end TevmTestVerify

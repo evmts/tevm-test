@@ -67,6 +67,12 @@ describe('@tevm/test-utils fixtures', () => {
 		expect(normalizeRpcUrl('https://opt-mainnet.alchemyapi.io/v2/key')).toBe('https://opt-mainnet.g.alchemy.com/v2/key')
 		expect(normalizeRpcUrl('https://eth-mainnet.g.alchemy.com/v2/key')).toBe('https://eth-mainnet.g.alchemy.com/v2/key')
 		expect(normalizeRpcUrl('https://mainnet.optimism.io')).toBe('https://mainnet.optimism.io')
+		expect(normalizeRpcUrl('https://Opt-Mainnet.AlchemyAPI.io/v2/key?chain=10')).toBe(
+			'https://Opt-Mainnet.g.alchemy.com/v2/key?chain=10',
+		)
+		expect(normalizeRpcUrl('https://eth-mainnet.alchemyapi.io.example.com/v2/key')).toBe(
+			'https://eth-mainnet.alchemyapi.io.example.com/v2/key',
+		)
 		expect(normalizeRpcUrl('https://not-alchemyapi.io.example.com/v2')).toBe('https://not-alchemyapi.io.example.com/v2')
 	})
 })
