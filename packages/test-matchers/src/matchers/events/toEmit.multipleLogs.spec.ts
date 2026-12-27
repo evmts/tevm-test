@@ -29,6 +29,12 @@ const swap = {
 }
 
 describe('toEmit with several logs of the same event', () => {
+	it('matches a Transfer selector but never treats empty hex as a wildcard', async () => {
+		await expect(swap).toEmit('0xddf252ad')
+		await expect(swap).not.toEmit('0x')
+		await expect(expect(swap).toEmit('0x')).rejects.toThrow('Expected event 0x to be emitted')
+	})
+
 	it('only counts logs emitted by the given contract', async () => {
 		await expect(swap).toEmit(tokenIn, 'Transfer')
 		await expect(swap).toEmit(tokenOut, 'Transfer')

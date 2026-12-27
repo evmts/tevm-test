@@ -14,7 +14,8 @@
 ;; --- packages/test-node/src/internal/normalizeBlockTag.ts (normalizeBlockTag)
 ;;   | export const normalizeBlockTag = (tag: BlockTag | Hex | RpcBlockIdentifier | undefined) => {
 ;;   | 	if (typeof tag === 'object' && 'blockHash' in tag && tag.blockHash !== undefined) {
-;;   | 		return tag.blockHash.toLowerCase()
+;;   | 		const hash = tag.blockHash.toLowerCase()
+;;   | 		return 'requireCanonical' in tag && tag.requireCanonical === true ? `canonical:${hash}` : hash
 ;;   | 	}
 ;;   | 	if (typeof tag === 'object' && 'blockNumber' in tag && tag.blockNumber !== undefined) {
 ;;   | 		return tag.blockNumber.toLowerCase()

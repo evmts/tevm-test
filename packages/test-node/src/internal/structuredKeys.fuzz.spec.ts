@@ -63,6 +63,20 @@ it('separates a hash-pinned account read from a height-pinned read for the same 
 	)
 })
 
+it('distinguishes canonical block reads while preserving ordinary hash recordings', () => {
+	const blockHash = `0x${'AB'.repeat(32)}`
+	const strict = { blockHash, requireCanonical: true }
+	for (const read of [
+		(tag: object) => key('eth_getBalance', address, tag),
+		(tag: object) => key('eth_getStorageAt', address, a, tag),
+		(tag: object) => key('eth_getCode', address, tag),
+	]) {
+		expect(read(strict)).not.toBe(read({ blockHash, requireCanonical: false }))
+		expect(read({ blockHash })).toBe(read({ blockHash, requireCanonical: false }))
+		expect(read(strict)).toBe(read({ ...strict, blockHash: blockHash.toLowerCase() }))
+	}
+})
+
 it('preserves access list account boundaries when storage words move to a different account', () => {
 	const tx = (left: string[], right: string[]) => ({
 		accessList: [
