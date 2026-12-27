@@ -165,8 +165,8 @@ describe('toChangeBalances', () => {
 					addToBlockchain: true,
 				}),
 			).toChangeBalances(node, [
-				{ account: sender, amount: -(amount + gasCost) },
-				{ account: recipient, amount },
+				{ account: sender.address, amount: -(amount + gasCost) },
+				{ account: recipient.address, amount },
 			])
 		})
 
