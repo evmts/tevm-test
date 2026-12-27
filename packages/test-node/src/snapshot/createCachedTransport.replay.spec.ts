@@ -33,6 +33,33 @@ describe('replaying recorded responses from disk', () => {
 		fs.rmSync(path.join(__dirname, '__rpc_snapshots__', `${path.basename(__filename)}.snap.json`), { force: true })
 	})
 
+	it('keeps access-list overrides separate on disk and ignores ambiguous legacy keys', async () => {
+		const to = '0x0000000000000000000000000000000000000001'
+		const request = (...extra: unknown[]) => ({
+			jsonrpc: '2.0',
+			method: 'eth_createAccessList',
+			params: [{ to }, '0x1', ...extra],
+		})
+		const oldKey = JSON.stringify(['2.0', 'eth_createAccessList', 'to', to, '0x1'])
+		fs.writeFileSync(path.join(dir, 'run.snap.json'), JSON.stringify({ [oldKey]: 'legacy' }))
+		const upstream = vi.fn(async () => 'plain')
+		upstream.mockResolvedValueOnce('first').mockResolvedValueOnce('second')
+		const recording = startRun(upstream)
+		const first = request({ [to]: { balance: '0x1' } })
+		const second = request({ [to]: { balance: '0x2' } })
+		expect(await recording.request(first as never)).toBe('first')
+		expect(await recording.request(second as never)).toBe('second')
+		expect(await recording.request(request() as never)).toBe('plain')
+		expect(upstream).toHaveBeenCalledTimes(3)
+
+		const offline = vi.fn(async () => Promise.reject(new Error('offline')))
+		const replay = startRun(offline)
+		expect(await replay.request(second as never)).toBe('second')
+		expect(await replay.request(request() as never)).toBe('plain')
+		expect(await replay.request(first as never)).toBe('first')
+		expect(offline).not.toHaveBeenCalled()
+	})
+
 	// `null` is the regular answer for an uncle that does not exist, which is every uncle since the merge.
 	it('replays a null response without asking upstream again', async () => {
 		const upstream = vi.fn(async () => null)

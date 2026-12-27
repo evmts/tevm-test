@@ -371,6 +371,18 @@ describe('ethMethodToCacheKey', () => {
 		expect(result).toContain('"latest"')
 	})
 
+	it('includes access-list overrides and any later positional arguments', () => {
+		const key = ethMethodToCacheKey('eth_createAccessList')
+		const request = (...extra: unknown[]) =>
+			({
+				jsonrpc: '2.0',
+				method: 'eth_createAccessList',
+				params: [{}, '0x1', ...extra],
+			}) as unknown as Request<'eth_createAccessList'>
+		expect(key(request())).not.toBe(key(request({})))
+		expect(key(request({}, { time: '0x1' }))).not.toBe(key(request({}, { time: '0x2' })))
+	})
+
 	// Signing methods
 	it('should generate cache key for eth_sign', () => {
 		const request = {

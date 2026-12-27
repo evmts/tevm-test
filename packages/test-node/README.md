@@ -69,7 +69,7 @@ const client = createTestSnapshotClient({
 
 // Start HTTP server
 await client.server.start()
-console.log(client.server.rpcUrl)  // http://localhost:8545
+console.log(client.server.rpcUrl)  // http://localhost:<port> (assigned at start)
 
 // Connect other clients to the server (these will hit the server directly and not be cached)
 const otherClient = createClient({
@@ -229,6 +229,8 @@ src/
 ```
 
 No configuration needed - snapshot paths are resolved automatically using Vitest's test context.
+
+When upgrading, record `eth_createAccessList` requests once with the upstream available before running offline. Older recordings cannot distinguish state overrides. The new keys keep each override separate, including calls without overrides.
 
 ## Examples
 
