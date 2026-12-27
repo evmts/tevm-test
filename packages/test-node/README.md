@@ -185,7 +185,7 @@ const client = createTestSnapshotClient({
 ```
 
 ### `'onStop'`
-Saves snapshots only when `server.stop()` is called. Better performance for batch operations.
+Call `await client.server.stop()` to drain active HTTP requests and save the final snapshot. This saves even if you never started the server. A failed write rejects the promise after the server closes.
 
 ```typescript
 const client = createTestSnapshotClient({
@@ -319,6 +319,12 @@ A pending `eth_getTransactionReceipt` or `eth_getUserOperationReceipt` can retur
 `null`. The transport asks upstream again on the next poll, including when an
 older file contains a pending receipt. Once a receipt arrives, it can replay
 offline. Stable null results for other cacheable methods still replay.
+
+### Replaying specific blocks and transactions
+
+`eth_getLogs` can replay a filter with a single `blockHash`. Omit `fromBlock` and `toBlock` when using a hash. The cache keeps different hashes, addresses and topic filters separate.
+
+When upgrading a suite that used empty transaction access lists, remove the affected recordings and record them again before running offline. Older snapshots could reuse the same entry for a missing access list and `accessList: []`. User-operation authorization `v` now accepts bigint values, including `0n`, and records them as hex quantities.
 
 ### Sharing a snapshot file
 

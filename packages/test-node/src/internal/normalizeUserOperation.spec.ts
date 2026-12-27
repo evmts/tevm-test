@@ -114,7 +114,7 @@ describe('normalizeUserOperation', () => {
 		expect(result).toContain('0xnonce') // nonce
 		expect(result).toContain('0xauthaddress') // authorization.address
 		expect(result).toContain('0x5') // authorization.nonce
-		expect(result).toContain(27n) // authorization.v (number, not normalized)
+		expect(result).toContain('0x1b') // authorization.v
 		expect(result).toContain('0xrrrrrr') // authorization.r
 		expect(result).toContain('0xsssss') // authorization.s
 		expect(result).toContain('0x1') // authorization.yParity

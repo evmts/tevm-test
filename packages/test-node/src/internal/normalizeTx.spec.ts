@@ -197,8 +197,7 @@ describe('normalizeTx', () => {
 
 		const result = normalizeTx(tx)
 
-		// Should not contain any values from empty arrays
-		expect(result.length).toBe(0)
+		expect(result).toEqual([['accessList', []]])
 	})
 
 	it('should preserve order and flatten correctly', () => {
