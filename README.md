@@ -84,7 +84,7 @@ pnpm docs:build
 
 ## Development
 
-This repository requires Node 26 or later and pnpm 12.
+For development, use Node.js 26.15.1 from `.nvmrc` and pnpm 12.30.1 from `package.json`. The supported Node.js range is `^26.15.1`.
 
 ```sh
 pnpm install
