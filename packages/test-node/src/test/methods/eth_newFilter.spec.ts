@@ -1,20 +1,15 @@
-import { type Hex, numberToHex } from 'viem'
-import { describe, it } from 'vitest'
-import { assertMethodNotCached } from '../snapshot-utils.js'
-import { client } from '../vitest.setup.js'
+import { describe, expect, it } from 'vitest'
+import { createMethodFixture } from '../methodFixture.js'
 
 describe('eth_newFilter', () => {
-	it('should NOT create a cache entry', async () => {
-		const latestBlock = await client.transport.tevm.forkTransport?.request({ method: 'eth_blockNumber' })
-		if (!latestBlock) throw new Error('Latest block not found')
-		try {
-			await client.transport.tevm.forkTransport?.request({
-				method: 'eth_newFilter',
-				params: [{ fromBlock: numberToHex(BigInt(latestBlock as Hex) - 1n), toBlock: 'latest' }],
-			})
-		} catch (_error) {}
+	it('creates a fresh filter for each identical request without recording either ID', async ({ onTestFinished }) => {
+		const { request, upstream, expectUncached } = createMethodFixture(onTestFinished)
+		const create = { method: 'eth_newFilter', params: [{ fromBlock: 'latest' }] } as const
+		upstream.mockResolvedValueOnce('0x41').mockResolvedValueOnce('0x42')
 
-		await client.saveSnapshots()
-		assertMethodNotCached('eth_newFilter')
+		expect(await request(create)).toBe('0x41')
+		expect(await request(create)).toBe('0x42')
+		expect(upstream.mock.calls.map(([args]) => args)).toEqual([create, create])
+		await expectUncached()
 	})
 })
