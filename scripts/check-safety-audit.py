@@ -167,8 +167,11 @@ def strip_comments_and_strings(src: str) -> str:
             j = i + 1
             while j < n and src[j] != c and src[j] != "\n":
                 j += 2 if src[j] == "\\" else 1
-            out.append(c + " " * (j - i - 1) + (c if j < n and src[j] == c else ""))
-            i = j + 1
+            j = min(j, n)
+            closed = j < n and src[j] == c
+            out.append(c + "".join("\n" if ch == "\n" else " " for ch in src[i + 1 : j]) + (c if closed else ""))
+            # An unterminated quote ends at the newline, which the next step emits.
+            i = j + 1 if closed else j
             continue
         if c == "`":
             stack.append(["template", 0])

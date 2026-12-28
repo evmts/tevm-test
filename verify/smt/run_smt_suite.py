@@ -1013,6 +1013,8 @@ def run_solver(only: str, timeout: int, jobs: int) -> Tuple[int, int, List[str]]
         for path, (_, expected) in sorted(files.items())
         if not only or re.search(only, path.stem)
     ]
+    if not selected:
+        return 0, 0, [f"--only {only!r} matches no theorem"]
     errs: List[str] = []
     passed = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs or os.cpu_count() or 1) as pool:
@@ -1067,6 +1069,9 @@ def self_test() -> List[str]:
         expect(False, "a deleted declaration is rejected")
     except LookupError:
         expect(True, "a deleted declaration is rejected")
+
+    # A filter that selects nothing is an error, not a pass.
+    expect(bool(run_solver("no-such-theorem", 1, 1)[2]), "a filter that matches no theorem is rejected")
 
     # 5. A dependency bump changes its lock pin.
     lock = LockRef("viem")
@@ -1152,7 +1157,11 @@ def main() -> int:
     ap.add_argument("--stats", action="store_true", help="print machine-readable counts and exit")
     args = ap.parse_args()
 
-    files = generated_files()
+    try:
+        files = generated_files()
+    except LookupError as error:
+        print(f"model drift detected:\n  {error}", file=sys.stderr)
+        return 1
     counts = {
         "theorems": len(THEOREMS),
         "unsat_theorems": sum(1 for t in THEOREMS if not t.witness),

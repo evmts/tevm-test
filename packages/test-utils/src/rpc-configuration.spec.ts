@@ -52,8 +52,12 @@ describe('Alchemy URL configuration', () => {
 
 	it('warns about the shared fallback without printing it in test output', () => {
 		vi.stubEnv(key, undefined)
-		getAlchemyUrl('base')
+		const fallback = getAlchemyUrl('base')
 		expect(vi.mocked(console.warn).mock.calls.length).toBe(1)
+		// A blank variable counts as unset, as it does for the RPC URL lists.
+		vi.stubEnv(key, ' ')
+		expect(getAlchemyUrl('base') === fallback).toBe(true)
+		expect(vi.mocked(console.warn).mock.calls.length).toBe(2)
 	})
 
 	it('does not warn or require environment configuration for a supplied key', () => {

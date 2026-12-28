@@ -172,14 +172,14 @@ describe('createTestSnapshotNode', () => {
 		await client.server.stop()
 	})
 
-	it('should not save snapshots immediately when autosave is onStop (default)', async () => {
+	it('should not save snapshots immediately when autosave is onStop', async () => {
 		const client = createTestSnapshotNode({
 			fork: {
 				transport: createMockForkTransport(),
 			},
 			common: mainnet,
 			test: {
-				autosave: 'onStop', // explicit, but this is the default
+				autosave: 'onStop',
 			},
 		})
 

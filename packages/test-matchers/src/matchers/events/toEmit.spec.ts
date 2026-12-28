@@ -1,4 +1,4 @@
-import { parseAbi } from 'viem'
+import { parseAbi, toEventSelector } from 'viem'
 import { describe, expect, it } from 'vitest'
 
 // A transaction that rejects never emitted anything. toEmit must surface the
@@ -18,6 +18,18 @@ describe('toEmit with a rejected transaction', () => {
 	it('fails with the transaction error before a chained withEventArgs runs', async () => {
 		await expect(expect(rejected()).toEmit(contract, 'ValueSet').withEventArgs(1n)).rejects.toThrow(
 			'tx failed: nonce too low',
+		)
+	})
+
+	it('matches an event without inputs against no arguments', async () => {
+		const pausable = { abi: parseAbi(['event Paused()', 'event ValueSet(uint256 newValue)']) }
+		const emitted = {
+			logs: [{ address: `0x${'11'.repeat(20)}`, data: '0x', topics: [toEventSelector('Paused()')] }],
+		} as never
+		await expect(Promise.resolve(emitted)).toEmit(pausable, 'Paused').withEventArgs()
+		await expect(Promise.resolve(emitted)).toEmit(pausable, 'Paused').withEventNamedArgs({})
+		await expect(expect(Promise.resolve(emitted)).toEmit(pausable, 'Paused').withEventArgs(1n)).rejects.toThrow(
+			'Expected event Paused to be emitted with the specified arguments',
 		)
 	})
 

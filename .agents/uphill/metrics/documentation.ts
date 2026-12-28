@@ -10,8 +10,8 @@ for (const file of ['README.md', 'AGENTS.md', 'SAFETY.md']) {
 		continue
 	}
 	const broken: string[] = []
-	for (const match of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
-		const target = (match[1] as string).split('#')[0] as string
+	for (const match of read(file).matchAll(/\]\((?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)) {
+		const target = ((match[1] ?? match[2]) as string).split('#')[0] as string
 		if (target === '' || /^(?:[a-z]+:|\/\/)/i.test(target)) continue
 		if (!existsSync(join(dirname(file), target))) broken.push(target)
 	}

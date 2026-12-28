@@ -277,13 +277,13 @@ await expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC')
 ```
 
 #### `toHaveState(client, expectedState)`
-Tests account state properties (balance, nonce, code, storage).
+Tests account state properties (balance, nonce, deployedBytecode, storage).
 ```typescript
 await expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC')
   .toHaveState(client, {
     balance: 1000n,
     nonce: 5n,
-    code: '0x6080...',
+    deployedBytecode: '0x6080...',
     storage: { '0x0': '0x1' }
   })
 ```

@@ -31,7 +31,7 @@ at runtime.
 
 | Package | Depends on | Peer dependencies |
 | --- | --- | --- |
-| `@tevm/test-matchers` | `@tevm/actions`, `@tevm/contract`, `@tevm/errors`, `@tevm/node`, `@tevm/utils`, `abitype`, `ox`, `viem`, `vitest` | `tevm >= 1.0.0`, `viem ^2.49.3` |
+| `@tevm/test-matchers` | `@tevm/actions`, `@tevm/contract`, `@tevm/errors`, `@tevm/node`, `@tevm/utils`, `abitype`, `ox`, `viem`, `vitest` | `tevm ^1.0.0-rc.151`, `viem ^2.58.14` |
 | `@tevm/test-node` | `@tevm/common`, `@tevm/memory-client`, `@tevm/node`, `tevm/server` | `tevm`, `viem` |
 | `@tevm/test-utils` | `@tevm/contract`, `@ponder/utils`, `viem` | `viem` |
 
@@ -45,7 +45,7 @@ is obvious at a glance. They are released independently with [Changesets](https:
 and published from GitHub Actions with npm provenance.
 
 That coupling is a convention, not a constraint enforced by the resolver. `@tevm/test-matchers` declares
-`tevm >= 1.0.0` as a peer, so it will install against any 1.x core.
+`tevm ^1.0.0-rc.151` as a peer, so it installs against rc.151 or any later 1.x core.
 
 ## Which package do I want?
 

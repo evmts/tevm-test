@@ -3,38 +3,45 @@ import { emit, quote, read, walk } from './lib.ts'
 
 const lines: string[] = []
 
-/** Blank out nested `/- -/` block comments, keeping line numbers. */
-const stripLeanBlockComments = (src: string): string => {
+// The same lexer as `strip` in scripts/check-lean-hygiene.py. A quote inside a character
+// literal does not open a string, and `/-` inside a comment or a string opens no block.
+const LEXEME =
+	/--.*|"(?:\\[\s\S]|[^"\\])*"?|(?<![\w'])'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'|\/-|[\s\S]/g
+const blank = (text: string): string => text.replace(/[^\n]/g, ' ')
+
+/** Blank out comments, strings and character literals, keeping line numbers. */
+const stripLean = (src: string): string => {
 	let out = ''
-	let depth = 0
-	for (let i = 0; i < src.length; i++) {
-		const two = src.slice(i, i + 2)
-		if (two === '/-') {
-			depth++
-			out += '  '
-			i++
-		} else if (depth > 0 && two === '-/') {
-			depth--
-			out += '  '
-			i++
-		} else {
-			out += depth > 0 && src[i] !== '\n' ? ' ' : src[i]
-		}
+	LEXEME.lastIndex = 0
+	for (let match = LEXEME.exec(src); match; match = LEXEME.exec(src)) {
+		const text = match[0]
+		if (text === '/-') {
+			const start = match.index
+			let depth = 0
+			let end = start
+			do {
+				const two = src.slice(end, end + 2)
+				depth += two === '/-' ? 1 : two === '-/' ? -1 : 0
+				end += two === '/-' || two === '-/' ? 2 : 1
+			} while (depth > 0 && end < src.length)
+			out += blank(src.slice(start, end))
+			LEXEME.lastIndex = end
+		} else out += text.length > 1 ? blank(text) : text
 	}
 	return out
 }
 
 // 1. Lean 4 proofs in verify/lean/
+const AXIOM = /^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe)\s+)*axiom\s/
 const leanFiles = walk('verify/lean').filter((path) => path.endsWith('.lean'))
 let theorems = 0
 for (const file of leanFiles) {
 	let hit: string | undefined
-	stripLeanBlockComments(read(file))
+	stripLean(read(file))
 		.split('\n')
-		.forEach((raw, index) => {
-			const code = raw.replace(/--.*$/, '').replace(/"(?:\\.|[^"\\])*"/g, '""')
-			if (/^\s*(?:private |protected )?(?:theorem|lemma)\s+/.test(code)) theorems++
-			const bad = /\b(sorry|admit|native_decide)\b/.exec(code)?.[1] ?? (/^\s*axiom\s/.test(code) ? 'axiom' : undefined)
+		.forEach((code, index) => {
+			if (/^\s*(?:@\[[^\]]*\]\s*)*(?:private |protected )?(?:theorem|lemma)\s+/.test(code)) theorems++
+			const bad = /\b(sorry|admit|native_decide)\b/.exec(code)?.[1] ?? (AXIOM.test(code) ? 'axiom' : undefined)
 			if (!hit && bad) hit = `line ${index + 1}: ${bad} in Lean proof`
 		})
 	lines.push(hit ? `lean-no-sorry ${file} fail note ${quote(hit)}` : `lean-no-sorry ${file} pass`)

@@ -171,6 +171,25 @@ it('waits for close completion before resolving stop', async () => {
 	expect(stopped).toBe(true)
 })
 
+it('closes the server once when stop calls overlap', async () => {
+	const { server } = transport()
+	const http = fake(server.http)
+	await server.start()
+	let finish = () => {}
+	http.close.mockImplementationOnce((done) => {
+		finish = done
+	})
+	const both = Promise.all([server.stop(), server.stop()])
+	await new Promise((resolve) => setImmediate(resolve))
+	finish()
+	await both
+	expect(http.close).toHaveBeenCalledTimes(1)
+	// A later cycle closes again.
+	await server.start()
+	await server.stop()
+	expect(http.close).toHaveBeenCalledTimes(2)
+})
+
 it('keeps the active server after a close error so stop can be retried', async () => {
 	const { server } = transport()
 	const http = fake(server.http)

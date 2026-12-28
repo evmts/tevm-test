@@ -21,7 +21,8 @@ describe('eth_estimateGas', () => {
 		})
 
 		await client.saveSnapshots()
-		assertMethodCached('eth_estimateGas', (params) => params[3] === BLOCK_NUMBER)
+		// Keys flatten the call fields and end with the block and the state override.
+		assertMethodCached('eth_estimateGas', (params) => params.at(-2) === BLOCK_NUMBER)
 	})
 
 	it('should NOT create a cache entry with a dynamic block tag', async () => {
@@ -38,6 +39,6 @@ describe('eth_estimateGas', () => {
 		})
 
 		await client.saveSnapshots()
-		assertMethodNotCached('eth_estimateGas', (params) => params[3] === 'latest')
+		assertMethodNotCached('eth_estimateGas', (params) => params.at(-2) === 'latest')
 	})
 })

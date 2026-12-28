@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 
 /**
- * Resolves snapshot file path from Bun test context using import.meta
+ * Resolves snapshot file path from the Bun entry file (`Bun.main`)
  * @returns {string} snapshotPath - Full path to snapshot: testDir/__rpc_snapshots__/testFile.snap.json
- * @throws {Error} If not running in Bun test context (import.meta properties unavailable)
+ * @throws {Error} If the Bun global is unavailable or `Bun.main` has no file name
  * @example
  * ```typescript
  * const snapshotPath = resolveBunTestSnapshotPath()

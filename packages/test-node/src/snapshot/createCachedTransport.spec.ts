@@ -49,7 +49,7 @@ describe('createCachedTransport', () => {
 		expect(result1).toHaveProperty('number', blockNumber)
 		expect(result1).toHaveProperty('hash')
 
-		// Check it was cached - the cache key includes chain ID
+		// Check it was cached under [jsonrpc, method, ...params]
 		const cacheKeys = Array.from(snapshotManager['snapshots'].keys())
 		const blockCacheKey = cacheKeys.find((key) => key.includes('eth_getBlockByNumber') && key.includes(blockNumber))
 		expect(blockCacheKey).toBeDefined()
@@ -87,17 +87,14 @@ describe('createCachedTransport', () => {
 		const cachedTransport = createCachedTransport(mockTransport, snapshotManager, 'onStop')
 
 		// Use an invalid block number that will cause an error
-		try {
-			await cachedTransport.request({
+		await expect(
+			cachedTransport.request({
 				method: 'eth_getBlockByNumber',
 				params: ['0xffffffffffffffff', true], // Very high block number
-			})
-		} catch (_) {
-			// Should not cache errors
-			const cacheKeys = Array.from(snapshotManager['snapshots'].keys())
-			const errorKey = cacheKeys.find((key) => key.includes('0xffffffffffffffff'))
-			expect(errorKey).toBeUndefined()
-		}
+			}),
+		).rejects.toThrow('block not found')
+		const cacheKeys = Array.from(snapshotManager['snapshots'].keys())
+		expect(cacheKeys.filter((key) => key.includes('0xffffffffffffffff'))).toEqual([])
 	})
 
 	it('should handle transport responses correctly', async () => {

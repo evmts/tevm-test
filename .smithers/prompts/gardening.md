@@ -19,8 +19,8 @@ Act as the autonomous maintainer of `evmts/tevm-test` (`@tevm/test-matchers`, `@
    - Keep `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test`, `pnpm test:e2e`, and `pnpm bench` 100% green across all workspace packages.
 
 5. **Repo-Specific Gardening Tasks (`evmts/tevm-test`)**
-   - Verify `.github/workflows/release.yml` preserves clean npm 11 OIDC Trusted Publishing (`id-token: write`, no `registry-url`, no empty `NPM_TOKEN`/`NODE_AUTH_TOKEN`, full pre-publish gates including `pnpm test:e2e`).
-   - Track `pnpm.patchedDependencies` (`@tevm/common@1.0.0-rc.151` patch in `patches/@tevm__common@1.0.0-rc.151.patch`) and `viem@^2.49.3` so the patch can be retired cleanly once `evmts/tevm` ships `1.0.0` upstream.
+   - Verify `.github/workflows/release.yml` preserves clean npm 12 OIDC Trusted Publishing (`id-token: write`, no `registry-url`, no empty `NPM_TOKEN`/`NODE_AUTH_TOKEN`, full pre-publish gates including `pnpm test:e2e`).
+   - Track `pnpm.patchedDependencies` (`@tevm/common@1.0.0-rc.151` patch in `patches/@tevm__common@1.0.0-rc.151.patch`) and `viem@^2.58.14` so the patch can be retired cleanly once `evmts/tevm` ships `1.0.0` upstream.
 
 6. **Flag Major Issues & Blockers Clearly**
    - Report npm Trusted Publishing gate status for the 3 packages, upstream `@tevm/common` patch retirement readiness, cross-repo `viem` alignment, and any RPC/fork test flakiness.

@@ -124,10 +124,12 @@ describe('toBeRevertedWithError', () => {
 			).rejects.toThrow('Expected transaction to revert with the specified arguments')
 		})
 
-		it('should pass with partial arguments for multiple parameters', async () => {
-			await expect(writeContract(client, errorContract.write.revertWithCustomErrorMultipleParams()))
-				.toBeRevertedWithError(client, errorContract, 'ErrorWithMultipleParams')
-				.withErrorArgs('Something went wrong')
+		it('should fail with only some of the arguments', async () => {
+			await expect(() =>
+				expect(writeContract(client, errorContract.write.revertWithCustomErrorMultipleParams()))
+					.toBeRevertedWithError(client, errorContract, 'ErrorWithMultipleParams')
+					.withErrorArgs('Something went wrong'),
+			).rejects.toThrow('Expected transaction to revert with the specified arguments')
 		})
 
 		it('should fail with wrong arguments', async () => {

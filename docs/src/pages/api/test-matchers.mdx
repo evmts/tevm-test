@@ -139,7 +139,8 @@ toChangeTokenBalance(
 ```
 
 Same, for an ERC20. The balance slot is discovered by probing the storage slots the transaction
-touched, so non-standard layouts work without configuration.
+touched, so a directly stored balance works at any slot. Tokens that calculate balances from shares or
+several slots may need a custom assertion.
 
 **Throws** if the token address or the account address is invalid, or if the initial `balanceOf` call
 fails.

@@ -67,7 +67,7 @@ No RPC endpoint, no anvil process, no separate assertion language.
   </div>
   <div className="tevm-feature">
     <p className="tevm-feature-title">Forked tests that don't flake</p>
-    <p className="tevm-feature-body"><code>createTestSnapshotNode</code> writes every upstream JSON-RPC response into <code>__rpc_snapshots__/&lt;test file&gt;.snap.json</code> next to your test. Commit it, and CI never touches the network again.</p>
+    <p className="tevm-feature-body"><code>createTestSnapshotNode</code> writes each cacheable upstream JSON-RPC response into <code>__rpc_snapshots__/&lt;test file&gt;.snap.json</code> next to your test. Pin the fork to a block and commit the file, and CI runs offline.</p>
   </div>
 </div>
 

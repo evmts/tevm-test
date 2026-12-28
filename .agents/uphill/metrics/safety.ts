@@ -9,7 +9,12 @@ const audit = existsSync('SAFETY.md') ? read('SAFETY.md') : ''
 const TRACKED =
 	/\bfs(?:Promises)?\.\w+\s*\(|\bJSON\.(?:parse|stringify)\s*\(|\bprocess\.\w+|\bMath\.random\s*\(|\bDate\.now\s*\(|\bthrow\b|(?<![\w.])catch\s*[({]|\.catch\s*\(|\bcreateServer\s*\(|\bexpect\.extend\s*\(|\bchai\.use\s*\(|\bas any\b|\bas unknown as\b/
 
-const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+// String literals match first and stay, so `/*` inside a string opens no comment.
+const stripComments = (src: string): string =>
+	src.replace(
+		/('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
+		(_match, literal?: string) => literal ?? '',
+	)
 
 let escapes = 0
 for (const file of files) {

@@ -33,11 +33,15 @@ describe('toEmit', () => {
 
 		it('should fail when event not emitted', async () => {
 			// Call method that doesn't emit ValueSet
-			await expect(expect(client.tevmContract(contract.read.get())).toEmit(contract, 'ValueSet')).rejects.toThrow()
+			await expect(expect(client.tevmContract(contract.read.get())).toEmit(contract, 'ValueSet')).rejects.toThrow(
+				'Expected event ValueSet to be emitted',
+			)
 		})
 
 		it('should fail when wrong event name', async () => {
-			await expect(expect(client.tevmContract(contract.write.set(100n))).toEmit('NonExistentEvent')).rejects.toThrow()
+			await expect(expect(client.tevmContract(contract.write.set(100n))).toEmit('NonExistentEvent()')).rejects.toThrow(
+				'Expected event NonExistentEvent() to be emitted',
+			)
 		})
 	})
 

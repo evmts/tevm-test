@@ -44,7 +44,7 @@ const transport = createTestSnapshotTransport({
 
 // Use the transport in your tests
 await transport.server.start()
-const block = await transport.request({ method: 'eth_getBlockByNumber', params: [123n, false] })
+const block = await transport.request({ method: 'eth_getBlockByNumber', params: ['0x7b', false] })
 await transport.server.stop()
 // Snapshots automatically saved to __rpc_snapshots__/<testFileName>.snap.json
 // e.g., __rpc_snapshots__/myTest.spec.ts.snap.json

@@ -141,11 +141,11 @@ describe('createTestSnapshotTransport', () => {
 		await transport.server.stop()
 	})
 
-	it('should not save snapshots immediately when autosave is onStop (default)', async () => {
+	it('should not save snapshots immediately when autosave is onStop', async () => {
 		const transport = createTestSnapshotTransport({
 			transport: createMockForkTransport(),
 			test: {
-				autosave: 'onStop', // explicit, but this is the default
+				autosave: 'onStop',
 			},
 		})
 

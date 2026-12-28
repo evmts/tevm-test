@@ -39,12 +39,14 @@ UNPINNED_MODULES = {"TevmTestVerify/Audit.lean", "TevmTestVerify/Oracle.lean"}
 FORBIDDEN = (
     (re.compile(r"\bsorry\b"), "sorry"),
     (re.compile(r"\badmit\b"), "admit"),
-    (re.compile(r"^\s*(?:private |protected )?axiom\s"), "axiom"),
+    (re.compile(r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe)\s+)*axiom\s"), "axiom"),
     (re.compile(r"\bnative_decide\b"), "native_decide"),
     (re.compile(r"\bunsafe\b"), "unsafe"),
     (re.compile(r"\bimplemented_by\b"), "implemented_by"),
 )
-THEOREM_RE = re.compile(r"^\s*(?:private |protected )?(?:theorem|lemma)\s+([\w.']+)")
+THEOREM_RE = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)*(?:private |protected )?(?:theorem|lemma)\s+([\w.']+)")
+# A quote inside a character literal such as `'"'` does not open a string.
+CHAR_RE = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'")
 EXAMPLE_RE = re.compile(r"^\s*example\b")
 
 
@@ -81,6 +83,11 @@ def strip(src: str) -> str:
         if two == "--":
             j = src.find("\n", i)
             i = len(src) if j == -1 else j
+            continue
+        char = CHAR_RE.match(src, i) if c == "'" and not re.match(r"[\w']", src[i - 1 : i]) else None
+        if char:
+            out.append(" " * len(char.group()))
+            i = char.end()
             continue
         if c == '"':
             in_string = True
@@ -200,6 +207,12 @@ class SelfTest(unittest.TestCase):
         result = scan(src)
         self.assertEqual(result["violations"], [])
         self.assertEqual(result["theorems"], ["ok"])
+
+    def test_character_literals_do_not_open_strings(self):
+        src = "def q : Char := '\"'\ntheorem x' : P := by sorry\ndef e := '\\''\n@[simp] axiom bad : False\n@[simp] theorem y : Q := h\n"
+        result = scan(src)
+        self.assertEqual(result["violations"], [(2, "sorry"), (4, "axiom")])
+        self.assertEqual(result["theorems"], ["x'", "y"])
 
     def test_counts(self):
         src = "theorem a : True := trivial\n  theorem b : True := trivial\nexample : True := trivial\n-- theorem c\n"

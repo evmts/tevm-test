@@ -50,6 +50,7 @@
 ;;   |
 ;;   | 	let rpcUrl = ''
 ;;   | 	let serverStarted = false
+;;   | 	let stopping: Promise<void> | undefined
 ;;   |
 ;;   | 	// Return the extended client
 ;;   | 	return client.extend(() => ({
@@ -77,7 +78,8 @@
 ;;   | 				if (autosave === 'onStop') await snapshotManager.save()
 ;;   | 				if (!serverStarted) return
 ;;   |
-;;   | 				await new Promise<void>((resolve, reject) => {
+;;   | 				// Overlapping calls share one close. Node rejects a second close of the same server.
+;;   | 				stopping ??= new Promise<void>((resolve, reject) => {
 ;;   | 					server.close((err) => {
 ;;   | 						if (err) {
 ;;   | 							reject(err)
@@ -86,7 +88,10 @@
 ;;   | 							resolve()
 ;;   | 						}
 ;;   | 					})
+;;   | 				}).finally(() => {
+;;   | 					stopping = undefined
 ;;   | 				})
+;;   | 				await stopping
 ;;   | 			},
 ;;   | 		},
 ;;   | 		saveSnapshots: async (): Promise<void> => {

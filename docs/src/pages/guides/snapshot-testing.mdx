@@ -9,8 +9,9 @@ Fork tests are the most valuable tests you can write against a live protocol, an
 they need an RPC endpoint, they burn rate limit, and they break when the upstream node reorganises,
 prunes, or simply rate-limits you at the wrong moment.
 
-`@tevm/test-node` fixes that by recording every upstream JSON-RPC response into a file next to your test.
-The first run hits the network; every subsequent run — including CI — replays from disk.
+`@tevm/test-node` fixes that by recording each cacheable upstream JSON-RPC response into a file next to your test.
+The first run hits the network; every later run, including CI, replays from disk when the fork is
+pinned to a block. Moving tags such as `latest` always reach the network.
 
 ## Three entry points
 
@@ -56,15 +57,15 @@ Run it once with network access. A file appears at
 
 ```json
 {
-  "[\"2.0\",\"eth_getBlockByNumber\",\"0x7a11800\",false]": {
-    "number": "0x7a11800",
+  "[\"2.0\",\"eth_getBlockByNumber\",\"0x7a12000\",false]": {
+    "number": "0x7a12000",
     "hash": "0x…",
     "transactions": []
   }
 }
 ```
 
-Commit that file. From then on the test runs with no network at all.
+Commit that file. The fork is pinned to a block, so the test now runs with no network at all.
 
 ## Using the node instead of the client
 

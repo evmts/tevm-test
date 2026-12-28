@@ -26,8 +26,11 @@ describe('hex and address matchers', () => {
 		// Checksum (EIP-55) is enforced by default.
 		expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC').toBeAddress()
 
-		// Opt out for lowercase or uppercase input.
-		expect('0xa5cc3c03994db5b0d9a5eedd10cabab0813678ac').toBeAddress({ strict: false })
+		// All-lowercase input has no checksum to check.
+		expect('0xa5cc3c03994db5b0d9a5eedd10cabab0813678ac').toBeAddress()
+
+		// Opt out for uppercase or wrongly checksummed input.
+		expect('0xA5CC3C03994DB5B0D9A5EEDD10CABAB0813678AC').toBeAddress({ strict: false })
 
 		expect('not-an-address').not.toBeAddress()
 	})
@@ -67,9 +70,9 @@ describe('hex and address matchers', () => {
 
 ## Options
 
-`toBeAddress(opts)` takes viem's `IsAddressOptions`. `strict` defaults to `true`, which enforces the
-EIP-55 checksum — pass `{ strict: false }` when comparing against an address that came back from an RPC
-in lowercase.
+`toBeAddress(opts)` takes viem's `IsAddressOptions`. `strict` defaults to `true`, which accepts an
+all-lowercase address and checks any other address against its EIP-55 checksum. Pass `{ strict: false }`
+for uppercase or wrongly checksummed input.
 
 `toBeHex(opts)` takes `{ strict?: boolean; size?: number }`. `strict` defaults to `true` and validates
 the hex characters; with `strict: false` only the `0x` prefix is checked. `size` is in **bytes**, not

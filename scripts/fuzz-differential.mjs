@@ -23,6 +23,7 @@ import { dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { bytesToHex, getAddress, hexToBytes, numberToHex } from 'viem'
+import { createSeededRng, readIntFlag } from './fuzz-options.mjs'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
 	console.log(`fuzz-differential — Lean reference oracle vs production TypeScript
@@ -47,14 +48,6 @@ function readFlag(name, fallback) {
 	return idx === -1 ? fallback : process.argv[idx + 1]
 }
 
-function readIntFlag(name, fallback) {
-	const raw = readFlag(name, undefined)
-	if (raw === undefined) return fallback
-	const parsed = Number(raw)
-	if (!Number.isInteger(parsed) || parsed < 1) throw new Error(`Invalid ${name} value: ${String(raw)}`)
-	return parsed
-}
-
 const TRIALS = readIntFlag('--trials', 200)
 const SEED = readIntFlag('--seed', 0x1ea4f022)
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -74,16 +67,6 @@ const { createTestSnapshotClient, createTestSnapshotTransport } = await import(p
 const { toEqualHex } = await import(
 	pathToFileURL(resolve(ROOT, 'packages/test-matchers/src/matchers/utils/toEqualHex.ts')).href
 )
-
-function createSeededRng(seed) {
-	let state = seed >>> 0
-	return () => {
-		state = (state + 0x6d2b79f5) >>> 0
-		let t = Math.imul(state ^ (state >>> 15), 1 | state)
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-	}
-}
 
 const rng = createSeededRng(SEED)
 const int = (n) => Math.floor(rng() * n)

@@ -34,7 +34,7 @@ export const withErrorArgs = <
 	// viem leaves `args` undefined for errors without inputs.
 	const decodedArgs = decodedRevert.args ?? []
 
-	const argsMatched = args.length <= decodedArgs.length && args.every((arg, i) => deepEqual(decodedArgs[i], arg))
+	const argsMatched = args.length === decodedArgs.length && args.every((arg, i) => deepEqual(decodedArgs[i], arg))
 
 	return {
 		pass: argsMatched,

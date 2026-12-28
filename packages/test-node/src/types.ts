@@ -65,7 +65,7 @@ type TestSnapshotBaseClient = {
 		 */
 		start: () => Promise<void>
 		/**
-		 * Stop the Tevm server and save snapshots
+		 * Stop the Tevm server. Saves snapshots only when `autosave` is 'onStop'
 		 */
 		stop: () => Promise<void>
 	}

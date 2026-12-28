@@ -163,7 +163,9 @@ describe('toBeRevertedWithString', () => {
 					client,
 					'This is a "quoted" error with \n newlines',
 				),
-			).rejects.toThrow()
+			).rejects.toThrow(
+				'Expected transaction to be reverted with revert string This is a "quoted" error with \n newlines',
+			)
 		})
 
 		it('should be case sensitive', async () => {
@@ -172,7 +174,7 @@ describe('toBeRevertedWithString', () => {
 					client,
 					'this is a string error message',
 				),
-			).rejects.toThrow()
+			).rejects.toThrow('Expected transaction to be reverted with revert string this is a string error message')
 		})
 
 		it('should handle whitespace exactly', async () => {
@@ -181,7 +183,7 @@ describe('toBeRevertedWithString', () => {
 					client,
 					' This is a string error message ',
 				),
-			).rejects.toThrow()
+			).rejects.toThrow('Expected transaction to be reverted with revert string  This is a string error message ')
 		})
 	})
 

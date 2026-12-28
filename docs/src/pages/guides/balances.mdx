@@ -27,7 +27,8 @@ That means:
 - It works even if other transactions land in the same block.
 - For ERC20s there is no need to know the balance slot: the matcher scans the storage slots that changed,
   probes each candidate with `anvil_setStorageAt`, and keeps the one that actually moves `balanceOf`.
-  Non-standard token layouts and proxies work without configuration.
+  Directly stored balances work at any slot, including behind proxies. Tokens that calculate balances from
+  shares or several slots may need a custom assertion.
 
 ## ETH balances
 

@@ -39,7 +39,7 @@ import { createTestSnapshotClient } from '@tevm/test-node'
 import { http } from 'viem'
 
 const client = createTestSnapshotClient({
-  fork: { transport: http('https://mainnet.optimism.io')() }
+  fork: { transport: http('https://mainnet.optimism.io')() },
   test: { resolveSnapshotPath: 'vitest' } // default
 })
 

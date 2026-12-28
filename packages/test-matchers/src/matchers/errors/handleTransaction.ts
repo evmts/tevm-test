@@ -154,13 +154,15 @@ const extractRevertData = (error: unknown): DecodeErrorResultReturnType | Hex | 
 	if (!revertError) return undefined
 	if (typeof revertError === 'string' && isHex(revertError)) return revertError
 
-	const revertData = ('data' in revertError && revertError.data ? revertError.data : revertError) as
-		| DecodeErrorResultReturnType
-		| { data: Hex }
-		| Hex
-	if (typeof revertData === 'string' && isHex(revertData)) return revertData
-	return ('data' in revertData ? revertData.data : revertData) ?? ('raw' in revertError ? revertError.raw : undefined)
+	const data: unknown = 'data' in revertError ? revertError.data : undefined
+	const nested = typeof data === 'object' && data !== null && 'data' in data ? data.data : data
+	if (isHex(nested) || isDecodedRevert(nested)) return nested
+	// Without usable data the revert has no known reason. Never return the error itself as decoded data.
+	return 'raw' in revertError && isHex(revertError.raw) ? revertError.raw : undefined
 }
+
+const isDecodedRevert = (value: unknown): value is DecodeErrorResultReturnType =>
+	typeof value === 'object' && value !== null && 'errorName' in value && 'abiItem' in value
 
 const REVERT_STRING_SELECTOR = '0x08c379a0'
 

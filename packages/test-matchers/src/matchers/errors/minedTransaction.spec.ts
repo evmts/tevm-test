@@ -123,6 +123,8 @@ describe('revert matchers with an already mined transaction', () => {
 		const client = createNodeClient(encodeErrorResult({ abi, errorName: 'InsufficientBalance', args: [5n, 9n] }))
 
 		await expect(reverted).toBeRevertedWithError(client, { abi }, 'InsufficientBalance').withErrorArgs(5n, 9n)
+		const prefix = expect(reverted).toBeRevertedWithError(client, { abi }, 'InsufficientBalance').withErrorArgs(5n)
+		await expect(prefix).rejects.toThrow('Expected transaction to revert with the specified arguments')
 		await expect(reverted)
 			.toBeRevertedWithError(client, { abi }, 'InsufficientBalance')
 			.withErrorNamedArgs({ required: 9n })
