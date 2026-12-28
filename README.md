@@ -107,6 +107,12 @@ pnpm verify:lean              # Lean 4.35.0 kernel proofs + reference oracle
 pnpm test:fuzz:differential   # Lean oracle vs production TypeScript (after verify:lean and build)
 ```
 
+`pnpm verify:safety` checks every Lean module recursively, excluding `.lake` and
+the top-level audit and oracle in `TevmTestVerify`. For each new model, add its
+repository-relative path and a nonempty list of source references to
+`LEAN_MODEL_SOURCES` in [the SMT suite](verify/smt/run_smt_suite.py). A path in
+a comment or another mapping does not count.
+
 See [`AGENTS.md`](./AGENTS.md) for maintainer invariants, snapshot fidelity rules, and `jj` workflow conventions.
 
 ## Verification, testing, safety audit and benchmarks
