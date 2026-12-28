@@ -438,7 +438,8 @@
 	color: light-dark(#166b46, #3dd68c);
 }
 
-.tevm-playground-result-fail {
+.tevm-playground-result-fail,
+.tevm-playground-input-error {
 	background: light-dark(rgba(243, 0, 13, 0.05), rgba(255, 149, 146, 0.08));
 	border-color: light-dark(rgba(255, 0, 8, 0.2), rgba(255, 149, 146, 0.25));
 	color: light-dark(#b5262b, #ff9592);

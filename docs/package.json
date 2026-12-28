@@ -7,6 +7,7 @@
 		"dev": "vocs dev",
 		"build": "vocs build && node --experimental-vm-modules ../bench/frontend.mjs",
 		"preview": "vocs preview",
+		"test": "vitest run",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
