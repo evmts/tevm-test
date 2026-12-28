@@ -1,17 +1,15 @@
-import { describe, it } from 'vitest'
-import { assertMethodCached } from '../snapshot-utils.js'
-import { client } from '../vitest.setup.js'
+import { describe, expect, it } from 'vitest'
+import { createMethodFixture } from '../methodFixture.js'
 
 describe('eth_supportedEntryPoints', () => {
-	it('should create a cache entry', async () => {
-		// This method might not be implemented
-		try {
-			await client.transport.tevm.forkTransport?.request({
-				method: 'eth_supportedEntryPoints',
-				params: [],
-			})
-			await client.saveSnapshots()
-			assertMethodCached('eth_supportedEntryPoints')
-		} catch (_error) {}
+	it('replays the ordered list of entry points after reloading', async ({ onTestFinished }) => {
+		const { request, upstream, reopen } = createMethodFixture(onTestFinished)
+		const query = { method: 'eth_supportedEntryPoints', params: [] } as const
+		const addresses = [`0x${'22'.repeat(20)}`, `0x${'11'.repeat(20)}`]
+		upstream.mockResolvedValueOnce(addresses)
+
+		expect(await request(query)).toEqual(addresses)
+		expect(await reopen().request(query)).toEqual(addresses)
+		expect(upstream.mock.calls.map(([args]) => args)).toEqual([query])
 	})
 })

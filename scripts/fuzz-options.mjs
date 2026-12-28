@@ -1,8 +1,10 @@
 export function readIntFlag(name, fallback, argv = process.argv) {
 	const idx = argv.indexOf(name)
 	if (idx === -1) return fallback
-	const parsed = Number(argv[idx + 1])
-	if (!Number.isInteger(parsed) || parsed < 1) {
+	const value = argv[idx + 1]
+	const parsed = Number(value)
+	const inRange = name === '--seed' ? parsed >= 0 && parsed <= 0xffffffff : parsed > 0
+	if (!value?.trim() || !Number.isSafeInteger(parsed) || !inRange) {
 		throw new Error(`Invalid ${name} value: ${String(argv[idx + 1])}`)
 	}
 	return parsed
