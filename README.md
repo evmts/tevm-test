@@ -89,8 +89,8 @@ For development, use Node.js 26.15.1 from `.nvmrc` and pnpm 12.30.1 from `packag
 ```sh
 pnpm install
 pnpm lint
-pnpm typecheck
 pnpm build
+pnpm typecheck     # reads the types that build emits
 pnpm test          # unit, property (fast-check), and integration suites
 pnpm test:e2e      # imports the built dist packages like a consumer; run after build
 pnpm test:fuzz     # stateful EVM snapshot/revert, RPC cache, evm_snapshot/evm_revert and matcher fuzzers + property specs
