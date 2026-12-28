@@ -31,6 +31,11 @@ describe('@tevm/test-utils fixtures', () => {
 		await client.tevmContract({ ...contract.write.set(42n), addToBlockchain: true })
 		const result = await client.tevmContract(contract.read.get())
 		expect(result.data).toBe(42n)
+
+		// Writing zero must clear the previously stored nonzero value.
+		await client.tevmContract({ ...contract.write.set(0n), addToBlockchain: true })
+		const cleared = await client.tevmContract(contract.read.get())
+		expect(cleared.data).toBe(0n)
 	})
 
 	it('preserves revert information from the ErrorContract fixture', async () => {
@@ -57,9 +62,35 @@ describe('@tevm/test-utils fixtures', () => {
 		30_000,
 	)
 
-	it('builds an Alchemy URL with an explicit key', () => {
-		expect(getAlchemyUrl('optimism', 'test-key')).toBe('https://opt-mainnet.g.alchemy.com/v2/test-key')
-		expect(getAlchemyUrl('mainnet', 'test-key')).toBe('https://eth-mainnet.g.alchemy.com/v2/test-key')
+	// Adding a supported chain should require a corresponding routing check.
+	const networks = {
+		mainnet: 'eth-mainnet',
+		goerli: 'eth-goerli',
+		sepolia: 'eth-sepolia',
+		arbitrum: 'arb-mainnet',
+		'arbitrum-goerli': 'arb-goerli',
+		'arbitrum-sepolia': 'arb-sepolia',
+		base: 'base-mainnet',
+		'base-goerli': 'base-goerli',
+		'base-sepolia': 'base-sepolia',
+		matic: 'polygon-mainnet',
+		'matic-amoy': 'polygon-amoy',
+		'matic-mumbai': 'polygon-mumbai',
+		optimism: 'opt-mainnet',
+		'optimism-goerli': 'opt-goerli',
+		'optimism-sepolia': 'opt-sepolia',
+	} satisfies Record<NonNullable<Parameters<typeof getAlchemyUrl>[0]>, string>
+
+	it.each(Object.keys(networks) as (keyof typeof networks)[])('normalizes legacy %s URLs consistently', (chain) => {
+		const prefix = networks[chain]
+		const url = getAlchemyUrl(chain, 'test-key')
+		expect(url).toBe(`https://${prefix}.g.alchemy.com/v2/test-key`)
+		expect(normalizeRpcUrl(`https://${prefix}.alchemyapi.io/v2/test-key`)).toBe(url)
+		expect(normalizeRpcUrl(url)).toBe(url)
+	})
+
+	it('uses Optimism by default with an explicit key', () => {
+		expect(getAlchemyUrl(undefined, 'test-key')).toBe(getAlchemyUrl('optimism', 'test-key'))
 	})
 
 	it('rewrites the retired alchemyapi.io host and leaves every other RPC URL alone', () => {
@@ -67,6 +98,12 @@ describe('@tevm/test-utils fixtures', () => {
 		expect(normalizeRpcUrl('https://opt-mainnet.alchemyapi.io/v2/key')).toBe('https://opt-mainnet.g.alchemy.com/v2/key')
 		expect(normalizeRpcUrl('https://eth-mainnet.g.alchemy.com/v2/key')).toBe('https://eth-mainnet.g.alchemy.com/v2/key')
 		expect(normalizeRpcUrl('https://mainnet.optimism.io')).toBe('https://mainnet.optimism.io')
+		expect(normalizeRpcUrl('https://Opt-Mainnet.AlchemyAPI.io/v2/key?chain=10')).toBe(
+			'https://Opt-Mainnet.g.alchemy.com/v2/key?chain=10',
+		)
+		expect(normalizeRpcUrl('https://eth-mainnet.alchemyapi.io.example.com/v2/key')).toBe(
+			'https://eth-mainnet.alchemyapi.io.example.com/v2/key',
+		)
 		expect(normalizeRpcUrl('https://not-alchemyapi.io.example.com/v2')).toBe('https://not-alchemyapi.io.example.com/v2')
 	})
 })

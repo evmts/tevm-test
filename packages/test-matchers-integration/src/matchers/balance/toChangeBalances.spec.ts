@@ -165,8 +165,8 @@ describe('toChangeBalances', () => {
 					addToBlockchain: true,
 				}),
 			).toChangeBalances(node, [
-				{ account: sender, amount: -(amount + gasCost) },
-				{ account: recipient, amount },
+				{ account: sender.address, amount: -(amount + gasCost) },
+				{ account: recipient.address, amount },
 			])
 		})
 
@@ -441,7 +441,9 @@ describe('toChangeBalances', () => {
 						amount: amount + 1n,
 					},
 				])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('with a toChangeBalances assertion that fails - some fail', async () => {
@@ -488,7 +490,9 @@ describe('toChangeBalances', () => {
 						amount: 1n,
 					},
 				])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 })

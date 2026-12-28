@@ -107,3 +107,10 @@ export type TestSnapshotTransportOptions<
 export type TestSnapshotTransport<TEip1193RequestFn extends EIP1193RequestFn = EIP1193RequestFn> = {
 	request: TEip1193RequestFn
 } & TestSnapshotBaseClient
+
+/**
+ * The chain a fixture is loaded on: a Tevm node, or any client with an EIP-1193 `request`
+ * function that supports `evm_snapshot` and `evm_revert`, such as a `MemoryClient`,
+ * a `TestSnapshotClient`, or a viem client connected to Anvil or Hardhat.
+ */
+export type FixtureClient = TevmNode | { request: (args: any) => Promise<any> }

@@ -1,25 +1,21 @@
 import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
-import { describe, it } from 'vitest'
-import { assertMethodNotCached } from '../snapshot-utils.js'
-import { client } from '../vitest.setup.js'
+import { describe, expect, it } from 'vitest'
+import { TRANSACTION_HASH } from '../constants.js'
+import { createMethodFixture } from '../methodFixture.js'
 
 describe('eth_sendTransaction', () => {
-	it('should NOT create a cache entry', async () => {
-		// Method might not be implemented (only with metamask)
-		try {
-			await client.transport.tevm.forkTransport?.request({
-				method: 'eth_sendTransaction',
-				params: [
-					{
-						from: PREFUNDED_ACCOUNTS[0].address,
-						to: PREFUNDED_ACCOUNTS[1].address,
-						data: '0x',
-					},
-				],
-			})
-		} catch (_error) {}
+	it('forwards every submission even when the sender and data are identical', async ({ onTestFinished }) => {
+		const { request, upstream, expectUncached } = createMethodFixture(onTestFinished)
+		const submission = {
+			method: 'eth_sendTransaction',
+			params: [{ from: PREFUNDED_ACCOUNTS[0].address, to: PREFUNDED_ACCOUNTS[1].address, data: '0x' }],
+		} as const
+		const secondHash = `0x${'be'.repeat(32)}` as const
+		upstream.mockResolvedValueOnce(TRANSACTION_HASH).mockResolvedValueOnce(secondHash)
 
-		await client.saveSnapshots()
-		assertMethodNotCached('eth_sendTransaction')
+		expect(await request(submission)).toBe(TRANSACTION_HASH)
+		expect(await request(submission)).toBe(secondHash)
+		expect(upstream.mock.calls.map(([args]) => args)).toEqual([submission, submission])
+		await expectUncached()
 	})
 })

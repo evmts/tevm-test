@@ -8,19 +8,22 @@
 (set-info :status sat)
 (set-logic QF_AUFLIA)
 
-; SnapshotManager: `present` is has(key), `vals` is get(key)
+; SnapshotManager: present denotes replayable entries, excluding legacy null receipts
 (declare-fun cacheable (Int) Bool)   ; isCachedJsonRpcMethod(request)
+(declare-fun recordable (Int Int) Bool) ; false for pending receipt responses
 (declare-fun keyOf (Int) Int)        ; ethMethodToCacheKey(method)(request)
 (declare-fun upstream (Int Int) Int) ; answer of the n-th upstream call for a request
 (define-fun hit ((present (Array Int Bool)) (r Int)) Bool
   (and (cacheable r) (select present (keyOf r))))
 (define-fun miss ((present (Array Int Bool)) (r Int)) Bool
   (and (cacheable r) (not (select present (keyOf r)))))
+(define-fun record ((present (Array Int Bool)) (calls Int) (r Int)) Bool
+  (and (miss present r) (recordable r (upstream calls r))))
 ; createCachedTransport request(): state after the call
-(define-fun nextPresent ((present (Array Int Bool)) (r Int)) (Array Int Bool)
-  (ite (miss present r) (store present (keyOf r) true) present))
+(define-fun nextPresent ((present (Array Int Bool)) (calls Int) (r Int)) (Array Int Bool)
+  (ite (record present calls r) (store present (keyOf r) true) present))
 (define-fun nextVals ((present (Array Int Bool)) (vals (Array Int Int)) (calls Int) (r Int)) (Array Int Int)
-  (ite (miss present r) (store vals (keyOf r) (upstream calls r)) vals))
+  (ite (record present calls r) (store vals (keyOf r) (upstream calls r)) vals))
 (define-fun nextCalls ((present (Array Int Bool)) (calls Int) (r Int)) Int
   (ite (hit present r) calls (+ calls 1)))
 ; createCachedTransport request(): returned response

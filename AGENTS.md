@@ -24,8 +24,8 @@ Standalone workspace housing TEVM's testing libraries and documentation:
 
 ```bash
 pnpm lint               # Biome format + lint check
-pnpm typecheck          # Strict TypeScript checks across all packages
 pnpm build              # Build dist/ and types for all packages
+pnpm typecheck          # Strict TypeScript checks across all packages; needs `pnpm build` first
 pnpm test               # Unit, property (fast-check), and integration suites
 pnpm test:e2e           # Built-package consumer integration tests
 pnpm test:fuzz          # Stateful snapshot/revert, RPC cache, evm_snapshot/evm_revert and matcher fuzzers + property specs

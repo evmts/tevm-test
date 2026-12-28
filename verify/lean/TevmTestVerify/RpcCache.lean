@@ -1,16 +1,20 @@
 /-
 JSON-RPC snapshot cache semantics of `createCachedTransport` + `SnapshotManager`.
 
-Production code:
+Production sources and pseudocode:
   `packages/test-node/src/snapshot/createCachedTransport.ts`
   `packages/test-node/src/snapshot/SnapshotManager.ts` (`has` / `get` / `set`)
 
-    if (!isCachedJsonRpcMethod(params)) return request(params, options)
+    if (!isCachedJsonRpcMethod(params)) return provider.request(params, options)
     const cacheKey = ethMethodToCacheKey(params.method)(params)
-    if (snapshotManager.has(cacheKey)) return snapshotManager.get(cacheKey)
-    const response = await request(params, options)
-    snapshotManager.set(cacheKey, response)
+    if (hasRecordableResponse(cacheKey)) return snapshotManager.get(cacheKey)
+    const response = await provider.request(params, options)
+    if (recordable(r, response)) snapshotManager.set(cacheKey, response)
     return response
+
+The logical cache contains replayable entries. Legacy null receipts are treated
+as absent. A null result on a non-receipt method may still be a replayable value.
+The model describes sequential requests, with a separate per-path merge below.
 
 The upstream is modeled as a function of the *call index* and the request, so it
 may answer the same request differently on every call (a live chain does).
@@ -32,6 +36,8 @@ structure Config (R K V : Type) where
   key : R → K
   /-- Upstream transport: answer of the `n`-th upstream call for a request. -/
   upstream : Nat → R → V
+  /-- A pending null receipt is not recordable. -/
+  recordable : R → V → Bool := fun _ _ => true
 
 /-- `SnapshotManager.set`. -/
 def insert {K V : Type} [DecidableEq K] (c : K → Option V) (k : K) (v : V) : K → Option V :=
@@ -45,7 +51,8 @@ def request {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) 
     | some v => (s, v)
     | none =>
       let v := cfg.upstream s.calls r
-      ({ cache := insert s.cache (cfg.key r) v, calls := s.calls + 1 }, v)
+      let updated := if cfg.recordable r v then insert s.cache (cfg.key r) v else s.cache
+      ({ cache := updated, calls := s.calls + 1 }, v)
   else
     ({ cache := s.cache, calls := s.calls + 1 }, cfg.upstream s.calls r)
 
@@ -63,13 +70,21 @@ theorem hit {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) 
     request cfg s r = (s, v) := by
   simp [request, hc, hk]
 
-/-- **Cache miss.** Exactly one upstream call, and its response is recorded under the key. -/
+/-- **Recordable cache miss.** Exactly one upstream call, and its response is recorded under the key. -/
 theorem miss {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) (r : R)
-    (hc : cfg.cacheable r = true) (hk : s.cache (cfg.key r) = none) :
+    (hc : cfg.cacheable r = true) (hk : s.cache (cfg.key r) = none)
+    (hr : cfg.recordable r (cfg.upstream s.calls r) = true) :
     (request cfg s r).2 = cfg.upstream s.calls r ∧
       (request cfg s r).1.calls = s.calls + 1 ∧
       (request cfg s r).1.cache (cfg.key r) = some (cfg.upstream s.calls r) := by
-  simp [request, hc, hk, insert]
+  simp [request, hc, hk, hr, insert]
+
+/-- A pending receipt returns upstream's answer without recording a cache hit. -/
+theorem pending {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) (r : R)
+    (hc : cfg.cacheable r = true) (hk : s.cache (cfg.key r) = none)
+    (hr : cfg.recordable r (cfg.upstream s.calls r) = false) :
+    request cfg s r = ({ s with calls := s.calls + 1 }, cfg.upstream s.calls r) := by
+  simp [request, hc, hk, hr]
 
 /-- **Pass-through.** Uncacheable requests always reach upstream and never write the cache. -/
 theorem passthrough {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s : State K V) (r : R)
@@ -90,13 +105,12 @@ theorem cache_stable_step {R K V : Type} [DecidableEq K] (cfg : Config R K V) (s
   · split
     · exact hk
     · rename_i hnone
-      simp only [insert]
-      split
-      · rename_i heq
-        subst heq
-        rw [hnone] at hk
+      have hne : k ≠ cfg.key r := by
+        intro h
+        rw [h, hnone] at hk
         cases hk
-      · exact hk
+      by_cases hr : cfg.recordable r (cfg.upstream s.calls r) = true <;>
+        simp [hr, insert, hne, hk]
   · exact hk
 
 /-- A recorded entry survives any trace of later requests. -/
@@ -108,32 +122,36 @@ theorem cache_stable {R K V : Type} [DecidableEq K] (cfg : Config R K V) (rs : L
     intro s k v hk
     exact ih (request cfg s r).1 k v (cache_stable_step cfg s r k v hk)
 
-/-- After any cacheable request, its key is recorded with the response that was returned. -/
+/-- After a cacheable request with a recordable answer, its key is recorded with the response that was returned. -/
 theorem recorded_after_request {R K V : Type} [DecidableEq K] (cfg : Config R K V)
-    (s : State K V) (r : R) (hc : cfg.cacheable r = true) :
+    (s : State K V) (r : R) (hc : cfg.cacheable r = true)
+    (hr : cfg.recordable r (request cfg s r).2 = true) :
     (request cfg s r).1.cache (cfg.key r) = some (request cfg s r).2 := by
   unfold request
   simp only [hc, ite_true]
   split
   · rename_i v hv
     exact hv
-  · simp [insert]
+  · rename_i hnone
+    simp [request, hc, hnone] at hr
+    simp [insert, hr]
 
 /--
 **Deterministic replay (AGENTS.md invariant 1).** Once a cacheable request has
-been answered, every later request with the same cache key returns that same
+received a recordable answer, every later request with the same cache key returns that same
 response and makes no upstream call, whatever happened in between and however
 the upstream's answers changed.
 -/
 theorem replay_deterministic {R K V : Type} [DecidableEq K] (cfg : Config R K V)
     (s : State K V) (r : R) (between : List R) (r' : R)
     (hc : cfg.cacheable r = true) (hc' : cfg.cacheable r' = true)
-    (hkey : cfg.key r' = cfg.key r) :
+    (hkey : cfg.key r' = cfg.key r)
+    (hr : cfg.recordable r (request cfg s r).2 = true) :
     let s₁ := (request cfg s r).1
     let s₂ := runState cfg s₁ between
     request cfg s₂ r' = (s₂, (request cfg s r).2) := by
   intro s₁ s₂
-  have h1 : s₁.cache (cfg.key r) = some (request cfg s r).2 := recorded_after_request cfg s r hc
+  have h1 : s₁.cache (cfg.key r) = some (request cfg s r).2 := recorded_after_request cfg s r hc hr
   have h2 : s₂.cache (cfg.key r) = some (request cfg s r).2 :=
     cache_stable cfg between s₁ (cfg.key r) (request cfg s r).2 h1
   exact hit cfg s₂ r' (request cfg s r).2 hc' (by rw [hkey]; exact h2)
@@ -186,14 +204,108 @@ theorem transparent {R K V : Type} [DecidableEq K] (cfg : Config R K V) (answer 
       exact ⟨hinv r v hv, hinv⟩
     · refine ⟨hpure s.calls r, ?_⟩
       intro r' v hv
-      simp only [insert] at hv
-      split at hv
-      · rename_i heq
-        cases hv
-        rw [hpure]
-        exact hsound r r' heq.symm
-      · exact hinv r' v hv
+      by_cases hr : cfg.recordable r (cfg.upstream s.calls r) = true
+      · simp only [hr, ite_true, insert] at hv
+        split at hv
+        · rename_i heq
+          cases hv
+          rw [hpure]
+          exact hsound r r' heq.symm
+        · exact hinv r' v hv
+      · simp only [hr] at hv
+        exact hinv r' v hv
   · exact ⟨hpure s.calls r, hinv⟩
+
+/-! ### Persistence
+
+Model one successful atomic replacement in the per-path queue. A batch contains
+only edited keys. An absent edit differs from a present JSON null value.
+This abstraction assumes successful I/O and serialization by one loaded module. -/
+
+def mergeEdits {K V : Type} (disk batch : K → Option V) : K → Option V :=
+  fun k => match batch k with
+    | some v => some v
+    | none => disk k
+
+theorem merge_preserves {K V : Type} (disk batch : K → Option V) (k : K)
+    (h : batch k = none) : mergeEdits disk batch k = disk k := by
+  simp [mergeEdits, h]
+
+theorem later_edit_wins {K V : Type} (disk first second : K → Option V) (k : K) (v : V)
+    (h : second k = some v) : mergeEdits (mergeEdits disk first) second k = some v := by
+  simp [mergeEdits, h]
+
+theorem retry_equivalent {K V : Type} (disk failed next : K → Option V) :
+    mergeEdits disk (mergeEdits failed next) = mergeEdits (mergeEdits disk failed) next := by
+  funext k
+  cases h : next k <;> simp [mergeEdits, h]
+
+theorem disjoint_commute {K V : Type} (disk first second : K → Option V)
+    (disjoint : ∀ k, first k = none ∨ second k = none) :
+    mergeEdits (mergeEdits disk first) second = mergeEdits (mergeEdits disk second) first := by
+  funext k
+  rcases disjoint k with left | right
+  · simp [mergeEdits, left]
+  · simp [mergeEdits, right]
+
+/-- Retrying an already persisted batch is idempotent, even for a present null. -/
+theorem merge_idempotent {K V : Type} (disk batch : K → Option V) :
+    mergeEdits (mergeEdits disk batch) batch = mergeEdits disk batch := by
+  funext k
+  cases h : batch k <;> simp [mergeEdits, h]
+
+/-- Two writers can overlap, provided they agree on every overlapping key. -/
+theorem agreeing_commute {K V : Type} (disk first second : K → Option V)
+    (agree : ∀ k a b, first k = some a → second k = some b → a = b) :
+    mergeEdits (mergeEdits disk first) second = mergeEdits (mergeEdits disk second) first := by
+  funext k
+  cases h₁ : first k with
+  | none => simp [mergeEdits, h₁]
+  | some a =>
+    cases h₂ : second k with
+    | none => simp [mergeEdits, h₂]
+    | some b => simp [mergeEdits, h₁, h₂, agree k a b h₁ h₂]
+
+/-- Conflicting writes to a key are observably order-dependent. -/
+theorem conflict_order {K V : Type} (disk first second : K → Option V) (k : K) (a b : V)
+    (ha : first k = some a) (hb : second k = some b) (different : a ≠ b) :
+    mergeEdits (mergeEdits disk first) second k ≠ mergeEdits (mergeEdits disk second) first k := by
+  rw [later_edit_wins disk first second k b hb, later_edit_wins disk second first k a ha]
+  exact fun h => different (Option.some.inj h.symm)
+
+/-- No batch in a sequence edits the key, so the original on-disk value survives. -/
+theorem untouched_across_saves {K V : Type} (batches : List (K → Option V))
+    (disk : K → Option V) (k : K) (clean : ∀ batch ∈ batches, batch k = none) :
+    batches.foldl mergeEdits disk k = disk k := by
+  induction batches generalizing disk with
+  | nil => rfl
+  | cons batch rest ih =>
+    rw [List.foldl_cons, ih _ (fun b hb => clean b (List.Mem.tail batch hb))]
+    exact merge_preserves disk batch k (clean batch (List.Mem.head rest))
+
+/-- Replaying an entire warm trace has no observable effect on the transport. -/
+theorem warm_trace {R K V : Type} [DecidableEq K] (cfg : Config R K V)
+    (s : State K V) (rs : List R)
+    (warm : ∀ r ∈ rs, cfg.cacheable r = true ∧ ∃ v, s.cache (cfg.key r) = some v) :
+    runState cfg s rs = s := by
+  induction rs with
+  | nil => rfl
+  | cons r rest ih =>
+    obtain ⟨hc, v, hv⟩ := warm r (List.Mem.head rest)
+    rw [runState, hit cfg s r v hc hv]
+    exact ih (fun q hq => warm q (List.Mem.tail r hq))
+
+/-- An arbitrary sequence of moving-tag reads is never recorded. -/
+theorem passthrough_trace {R K V : Type} [DecidableEq K] (cfg : Config R K V)
+    (s : State K V) (rs : List R) (live : ∀ r ∈ rs, cfg.cacheable r = false) :
+    (runState cfg s rs).calls = s.calls + rs.length ∧ (runState cfg s rs).cache = s.cache := by
+  induction rs generalizing s with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons r rest ih =>
+    obtain ⟨_, stepCalls, stepCache⟩ := passthrough cfg s r (live r (List.Mem.head rest))
+    obtain ⟨calls, cache⟩ := ih (request cfg s r).1 (fun q hq => live q (List.Mem.tail r hq))
+    rw [runState, calls, cache, stepCalls, stepCache, List.length_cons]
+    exact ⟨by omega, rfl⟩
 
 /-! ### Non-vacuity witnesses -/
 
@@ -208,5 +320,12 @@ example : (request demo (request demo empty (true, 5)).1 (true, 5)).2 = 0 := rfl
 example : (request demo (request demo empty (true, 5)).1 (true, 5)).1.calls = 1 := rfl
 example : (request demo (request demo empty (false, 5)).1 (false, 5)).2 = 1 := rfl
 example : (request demo (request demo empty (false, 5)).1 (false, 5)).1.calls = 2 := rfl
+
+/-- Poll once while pending, then replay the first mined answer. -/
+def polling : Config (Bool × Nat) Nat Nat :=
+  { demo with recordable := fun r v => !r.1 || v != 0 }
+
+example : (runState polling empty [(true, 5), (true, 5), (true, 5)]).calls = 2 := rfl
+example : (runState polling empty [(true, 5), (true, 5), (true, 5)]).cache 5 = some 1 := rfl
 
 end TevmTestVerify.RpcCache

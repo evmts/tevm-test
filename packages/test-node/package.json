@@ -66,13 +66,13 @@
 	},
 	"dependencies": {
 		"@tevm/actions": "^1.0.0-rc.151",
+		"@tevm/common": "^1.0.0-rc.151",
 		"@tevm/memory-client": "^1.0.0-rc.151",
 		"@tevm/node": "^1.0.0-rc.151",
 		"viem": "^2.58.14",
 		"vitest": "^4.1.12"
 	},
 	"devDependencies": {
-		"@tevm/common": "^1.0.0-rc.151",
 		"@tevm/tsconfig": "^1.0.0-rc.151",
 		"@tevm/tsupconfig": "^1.0.0-rc.151",
 		"@tevm/utils": "^1.0.0-rc.151",

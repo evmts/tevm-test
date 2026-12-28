@@ -21,17 +21,20 @@ new model cannot be added without a source drift guard.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import pathlib
 import re
 import sys
+import tempfile
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 LEAN_DIR = REPO_ROOT / "verify" / "lean"
 AUDIT = LEAN_DIR / "TevmTestVerify" / "Audit.lean"
 SMT_SUITE = REPO_ROOT / "verify" / "smt" / "run_smt_suite.py"
-UNPINNED_MODULES = {"Audit.lean", "Oracle.lean"}  # no production model of their own
+# Only these two files have no production model of their own.
+UNPINNED_MODULES = {"TevmTestVerify/Audit.lean", "TevmTestVerify/Oracle.lean"}
 
 FORBIDDEN = (
     (re.compile(r"\bsorry\b"), "sorry"),
@@ -113,11 +116,15 @@ def audited_names(src: str) -> list:
     return names
 
 
+def lean_files(lean_dir: pathlib.Path) -> list:
+    return sorted(p for p in lean_dir.rglob("*.lean") if ".lake" not in p.parts)
+
+
 def check(lean_dir: pathlib.Path) -> tuple:
     errors = []
     stats = {"modules": 0, "proof_modules": 0, "theorems": 0, "examples": 0, "axiom_audited_theorems": 0}
     declared = set()
-    files = sorted(p for p in lean_dir.rglob("*.lean") if ".lake" not in p.parts)
+    files = lean_files(lean_dir)
     if not files:
         errors.append(f"no Lean files under {lean_dir}")
     for path in files:
@@ -145,14 +152,40 @@ def check(lean_dir: pathlib.Path) -> tuple:
     return errors, stats
 
 
-def check_pinned(lean_dir: pathlib.Path, smt_suite: pathlib.Path) -> list:
-    text = smt_suite.read_text() if smt_suite.exists() else ""
-    errors = []
-    for path in sorted((lean_dir / "TevmTestVerify").glob("*.lean")):
-        if path.name in UNPINNED_MODULES:
+def model_paths(text: str) -> set:
+    """Read the top-level mapping without executing the SMT suite or its source references."""
+    mapping = None
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        elif isinstance(node, ast.Assign):
+            targets = node.targets
+        else:
             continue
-        if f'"verify/lean/TevmTestVerify/{path.name}"' not in text:
-            errors.append(f"{path.name}: Lean model has no source pins in verify/smt/run_smt_suite.py LEAN_MODEL_SOURCES")
+        if any(isinstance(t, ast.Name) and t.id == "LEAN_MODEL_SOURCES" for t in targets):
+            mapping = node.value
+    if not isinstance(mapping, ast.Dict):
+        return set()
+    return {
+        key.value
+        for key, refs in zip(mapping.keys, mapping.values)
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+        and isinstance(refs, (ast.List, ast.Tuple)) and refs.elts
+    }
+
+
+def check_pinned(lean_dir: pathlib.Path, smt_suite: pathlib.Path) -> list:
+    try:
+        pinned = model_paths(smt_suite.read_text())
+    except (OSError, SyntaxError) as exc:
+        return [f"Cannot read LEAN_MODEL_SOURCES from {smt_suite}: {exc}"]
+    errors = []
+    for path in lean_files(lean_dir):
+        if path.relative_to(lean_dir).as_posix() in UNPINNED_MODULES:
+            continue
+        rel = path.relative_to(lean_dir.parent.parent).as_posix()
+        if rel not in pinned:
+            errors.append(f"{rel}: Lean model has no source pins in verify/smt/run_smt_suite.py LEAN_MODEL_SOURCES")
     return errors
 
 
@@ -173,6 +206,35 @@ class SelfTest(unittest.TestCase):
         result = scan(src)
         self.assertEqual(result["theorems"], ["a", "b"])
         self.assertEqual(result["examples"], 1)
+
+    def test_nested_model_pins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            lean_dir = root / "verify/lean"
+            module = lean_dir / "TevmTestVerify/Nested/Oracle.lean"
+            module.parent.mkdir(parents=True)
+            module.touch()
+            suite = root / "run_smt_suite.py"
+            key = module.relative_to(root).as_posix()
+            for other in ["", f'# "{key}"', f'OTHER = {{"{key}": [1]}}']:
+                with self.subTest(other=other):
+                    suite.write_text("LEAN_MODEL_SOURCES = {}\n" + other)
+                    self.assertIn(key, "\n".join(check_pinned(lean_dir, suite)))
+            suite.write_text(f"LEAN_MODEL_SOURCES = {{'{key}': []}}")
+            self.assertTrue(check_pinned(lean_dir, suite))
+            suite.write_text(f"LEAN_MODEL_SOURCES: dict = {{'{key}': [SourceRef(FILE, 'name')]}}")
+            self.assertEqual(check_pinned(lean_dir, suite), [])
+
+    def test_comment_is_not_a_model_pin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            lean_dir = root / "verify/lean"
+            module = lean_dir / "TevmTestVerify/Model.lean"
+            module.parent.mkdir(parents=True)
+            module.touch()
+            suite = root / "run_smt_suite.py"
+            suite.write_text('LEAN_MODEL_SOURCES = {\n# "verify/lean/TevmTestVerify/Model.lean": [ref],\n}')
+            self.assertTrue(check_pinned(lean_dir, suite))
 
     def test_audited_names(self):
         self.assertEqual(audited_names("#assert_axioms\n  A.x A.y\n  B.z\n\nend T\n"), ["A.x", "A.y", "B.z"])

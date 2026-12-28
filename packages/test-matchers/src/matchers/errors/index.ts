@@ -125,7 +125,6 @@ export interface ErrorMatchers {
 	 * ```typescript
 	 * await expect(transaction)
 	 *   .toBeRevertedWithError(client, 'InsufficientBalance(uint256,uint256)')
-	 *   .withErrorArgs(50n, 1000n)
 	 * ```
 	 */
 	toBeRevertedWithError(client: Client, errorName: string): ChainableAssertion

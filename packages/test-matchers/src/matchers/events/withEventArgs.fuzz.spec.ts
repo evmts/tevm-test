@@ -92,6 +92,16 @@ describe('withEventArgs', () => {
 		await expect({ logs }).toEmit({ abi }, 'Paid').withEventArgs(9n, to)
 	})
 
+	it('keeps the component names of a tuple', async () => {
+		const abi = parseAbi([
+			'struct Payment { uint256 amount; address payer; }',
+			'event Settled(Payment payment, address indexed to)',
+		])
+		const payment = { amount: 9n, payer: to }
+		const logs = [emit(abi[0], [payment, to])]
+		await expect({ logs }).toEmit({ abi }, 'Settled').withEventArgs(payment, to)
+	})
+
 	it('accepts an event without parameters', async () => {
 		const abi = parseAbi(['event Paused()'])
 		await expect({ logs: [emit(abi[0], [])] })

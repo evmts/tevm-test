@@ -27,7 +27,7 @@ export const toEmit = async <
 			? contractOrEventIdentifier
 			: AbiItem.getSelector(contractOrEventIdentifier)
 
-		const matchedLogs = logs.filter((log) => log.topics[0]?.startsWith(eventSelector))
+		const matchedLogs = eventSelector === '0x' ? [] : logs.filter((log) => log.topics[0]?.startsWith(eventSelector))
 		const pass = matchedLogs.length > 0
 
 		return {

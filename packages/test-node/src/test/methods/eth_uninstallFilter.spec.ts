@@ -1,12 +1,18 @@
-import { describe, it } from 'vitest'
-import { assertMethodNotCached } from '../snapshot-utils.js'
-import { client } from '../vitest.setup.js'
+import { describe, expect, it } from 'vitest'
+import { createMethodFixture } from '../methodFixture.js'
 
-describe.todo('eth_uninstallFilter', () => {
-	// TODO: we need to get a filter somewhere or create an actual filter on the forked node first
-	it.todo('should NOT create a cache entry', async () => {
-		await client.request({ method: 'eth_uninstallFilter', params: ['0x1'] })
-		await client.saveSnapshots()
-		assertMethodNotCached('eth_uninstallFilter')
+describe('eth_uninstallFilter', () => {
+	it('forwards both attempts to remove a filter without recording the results', async ({ onTestFinished }) => {
+		const { request, upstream, expectUncached } = createMethodFixture(onTestFinished)
+		const create = { method: 'eth_newBlockFilter' } as const
+		upstream.mockResolvedValueOnce('0x61').mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+		const id = await request(create)
+		expect(id).toBe('0x61')
+		const remove = { method: 'eth_uninstallFilter', params: [id] } as const
+		expect(await request(remove)).toBe(true)
+		expect(await request(remove)).toBe(false)
+		expect(upstream.mock.calls.map(([args]) => args)).toEqual([create, remove, remove])
+		await expectUncached()
 	})
 })

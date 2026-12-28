@@ -265,6 +265,7 @@ const deepB = { from: checksumAddr, amount: 1000000000000000000n, logs: [{ index
 const tempDir = mkdtempSync(join(tmpdir(), 'tevm-test-bench-'))
 const snapFile = join(tempDir, 'bench.snap.json')
 let upstreamDataCalls = 0
+let pendingPolls = 0
 // The node's own fork reads use block tags such as 'latest'; only hex block numbers are encoded.
 const blockDigits = (block) =>
 	typeof block === 'string' && STRICT_HEX.test(block) && block.length > 2
@@ -275,6 +276,10 @@ const stubTransport = {
 	request: async ({ method, params = [] }) => {
 		if (method === 'eth_chainId') return '0x1'
 		if (method === 'eth_blockNumber') return '0x100'
+		if (method === 'eth_getTransactionReceipt') {
+			pendingPolls++
+			return null
+		}
 		if (method === 'eth_getCode') {
 			upstreamDataCalls++
 			return upstreamAnswer(params[0], params[1])
@@ -379,6 +384,59 @@ try {
 		},
 		parityCheckpointRevert,
 	)
+
+	const liveRead = () => snapshotTransport.request({ method: 'eth_getCode', params: [checksumAddr, 'safe'] })
+	add('@tevm/test-node moving block passthrough', true, SMOKE ? 10 : 100, liveRead, async () => {
+		const before = upstreamDataCalls
+		const expected = upstreamAnswer(checksumAddr, 'safe')
+		parity((await liveRead()) === expected, 'moving-tag read returned the wrong code')
+		parity((await liveRead()) === expected, 'repeat moving-tag read returned the wrong code')
+		parity(upstreamDataCalls === before + 2, 'moving-tag reads must bypass the cache')
+		return 3
+	})
+
+	let nextBlock = 0x100000
+	const miss = () => snapshotTransport.request({ method: 'eth_getCode', params: [checksumAddr, hexBlock(nextBlock++)] })
+	function hexBlock(n) {
+		return `0x${n.toString(16)}`
+	}
+	add('@tevm/test-node record new historical code', true, SMOKE ? 10 : 50, miss, async () => {
+		const before = upstreamDataCalls
+		const first = nextBlock
+		for (let i = 0; i < 8; i++) {
+			parity((await miss()) === upstreamAnswer(checksumAddr, hexBlock(first + i)), 'wrong answer on cold read')
+		}
+		parity(upstreamDataCalls === before + 8, 'each distinct height must miss')
+		return 9
+	})
+
+	const poll = () => snapshotTransport.request({ method: 'eth_getTransactionReceipt', params: [hexPadded] })
+	add('@tevm/test-node pending receipt poll', true, SMOKE ? 10 : 100, poll, async () => {
+		const before = pendingPolls
+		parity((await poll()) === null, 'pending receipt poll must return null')
+		parity((await poll()) === null, 'repeated pending receipt poll must return null')
+		parity(pendingPolls === before + 2, 'pending receipt replayed from cache')
+		return 3
+	})
+
+	const nestedCommit = async () => {
+		await vm.stateManager.checkpoint()
+		await vm.stateManager.checkpoint()
+		await vm.stateManager.putStorage(slotAddress, slotKey, slotKey)
+		await vm.stateManager.commit()
+		await vm.stateManager.revert()
+	}
+	add('@tevm/test-node inner commit + outer revert', true, 1, nestedCommit, async () => {
+		const before = bytesToHex(await vm.stateManager.getStorage(slotAddress, slotKey))
+		const root = bytesToHex(await vm.stateManager.getStateRoot())
+		await nestedCommit()
+		parity(
+			bytesToHex(await vm.stateManager.getStorage(slotAddress, slotKey)) === before,
+			'nested rollback lost storage',
+		)
+		parity(bytesToHex(await vm.stateManager.getStateRoot()) === root, 'nested rollback changed state root')
+		return 2
+	})
 
 	// 1. Cold sample: the first call of each benchmark, timed alone. The cache-hit benchmark's
 	//    first call is the recording miss, which is the cold cost a test actually pays.

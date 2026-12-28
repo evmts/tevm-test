@@ -14,6 +14,7 @@
 		"includes": [
 			"**",
 			"!**/node_modules",
+			"!verify/lean/lake-manifest.json",
 			"!**/.vscode",
 			"!**/.idea",
 			"!**/.cursor",
