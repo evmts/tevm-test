@@ -26,7 +26,12 @@ const paramSelectors: {
 } = {
 	eth_chainId: () => [],
 	eth_coinbase: () => [],
-	eth_createAccessList: (req) => [...normalizeTx(req.params[0]), normalizeBlockTag(req.params[1])],
+	eth_createAccessList: (req) => [
+		...normalizeTx(req.params[0]),
+		normalizeBlockTag(req.params[1]),
+		// Include the empty tail too. Legacy keys may have recorded a different state override.
+		['overrides', ...(req.params as readonly unknown[]).slice(2)],
+	],
 	eth_estimateGas: (req) => [
 		...normalizeTx(req.params[0]),
 		normalizeBlockTag(req.params[1]),

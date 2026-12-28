@@ -44,16 +44,16 @@ export interface EmitMatchers {
 	 * @example
 	 * ```typescript
 	 * // Using contract object
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit(tokenContract, 'Transfer')
 	 *
 	 * // Chain with argument assertions
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit(tokenContract, 'Transfer')
 	 *   .withEventArgs(from, to, 100n)
 	 *
 	 * // Chain with argument assertions by name (partial matching)
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit(tokenContract, 'Transfer')
 	 *   .withEventNamedArgs({ to })
 	 * ```
@@ -73,9 +73,8 @@ export interface EmitMatchers {
 	 *
 	 * @example
 	 * ```typescript
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit('Transfer(address,address,uint256)')
-	 *   .withEventArgs(from, to, amount)
 	 * ```
 	 */
 	toEmit(eventSignature: string): ChainableAssertion
@@ -83,11 +82,11 @@ export interface EmitMatchers {
 	/**
 	 * Asserts that a transaction emitted an event matching the selector.
 	 *
-	 * @param eventSelector - Event selector (4-byte hex)
+	 * @param eventSelector - Event selector (32-byte topic hash)
 	 *
 	 * @example
 	 * ```typescript
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit('0xddf252ad...') // Transfer event selector
 	 * ```
 	 */
@@ -107,7 +106,7 @@ interface EmitAssertionWithContract<TAbi extends Abi, TEventName extends Contrac
 	 * @example
 	 * ```typescript
 	 * // Transfer event: Transfer(address from, address to, uint256 value)
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit(tokenContract, 'Transfer')
 	 *   .withEventArgs(
 	 *     '0x742d35Cc6274c36e1019e41D77d0A4aa7D7dE01e', // from
@@ -137,7 +136,7 @@ interface EmitAssertionWithContract<TAbi extends Abi, TEventName extends Contrac
 	 * @example
 	 * ```typescript
 	 * // Check only specific arguments
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit(tokenContract, 'Transfer')
 	 *   .withEventNamedArgs({
 	 *     to: recipient,
@@ -145,7 +144,7 @@ interface EmitAssertionWithContract<TAbi extends Abi, TEventName extends Contrac
 	 *   })
 	 *
 	 * // Empty object matches any event of this type
-	 * await expect(txHash)
+	 * await expect(receipt)
 	 *   .toEmit(tokenContract, 'Transfer')
 	 *   .withEventNamedArgs({})
 	 * ```

@@ -3,6 +3,7 @@ import { type BlockTag, type Hex, type RpcBlockIdentifier } from 'viem'
 /**
  * Normalizes a block tag to a consistent lowercase string for cache key generation.
  * Supports block hashes, block numbers, and named block tags (latest, pending, etc.).
+ * Hash requests requiring a canonical block use a separate recording.
  *
  * @param tag - The block identifier to normalize. Can be:
  *   - A block tag string ('latest', 'pending', 'earliest', 'safe', 'finalized')
@@ -23,7 +24,8 @@ import { type BlockTag, type Hex, type RpcBlockIdentifier } from 'viem'
  */
 export const normalizeBlockTag = (tag: BlockTag | Hex | RpcBlockIdentifier | undefined) => {
 	if (typeof tag === 'object' && 'blockHash' in tag && tag.blockHash !== undefined) {
-		return tag.blockHash.toLowerCase()
+		const hash = tag.blockHash.toLowerCase()
+		return 'requireCanonical' in tag && tag.requireCanonical === true ? `canonical:${hash}` : hash
 	}
 	if (typeof tag === 'object' && 'blockNumber' in tag && tag.blockNumber !== undefined) {
 		return tag.blockNumber.toLowerCase()

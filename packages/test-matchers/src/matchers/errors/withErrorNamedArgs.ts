@@ -30,8 +30,9 @@ export const withErrorNamedArgs = <
 	const { contract, decodedRevertData, rawRevertData } = previousState
 	const decodedRevert =
 		decodedRevertData ?? (rawRevertData ? decodeErrorResult({ abi: contract?.abi, data: rawRevertData }) : undefined)
-	const decodedArgs = decodedRevert?.args
-	if (!decodedArgs) throw new Error('Could not decode revert data')
+	if (!decodedRevert) throw new Error('Could not decode revert data')
+	// viem leaves `args` undefined for errors without inputs.
+	const decodedArgs = decodedRevert.args ?? []
 	const namedArgs = (decodedRevert.abiItem as AbiError).inputs.reduce(
 		(acc, input, index) => {
 			acc[input.name ?? ''] = decodedArgs[index]

@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { createMemoryClient } from '@tevm/memory-client'
 import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
 import { custom, type Hex, hexToBigInt, keccak256, numberToHex, parseEther } from 'viem'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 
 // Importing the package registers every matcher on vitest's `expect`, exactly as a
 // consumer's setup file would.
@@ -112,12 +112,10 @@ const asForkUpstream = (upstream: ReturnType<typeof createMemoryClient>, onReque
 
 describe('fork, snapshot, and assert end to end', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'tevm-test-e2e-'))
-	const snapshotPath = join(dir, 'rpc.snap.json')
 	const user = PREFUNDED_ACCOUNTS[1]
 	const recipient = PREFUNDED_ACCOUNTS[2]
 	// An in-memory TEVM chain stands in for a remote RPC so the test is hermetic.
 	const upstream = createMemoryClient()
-	let upstreamRequests = 0
 	let simpleAddress: `0x${string}`
 	let errorAddress: `0x${string}`
 	let forkBlock: bigint
@@ -135,18 +133,22 @@ describe('fork, snapshot, and assert end to end', () => {
 		rmSync(dir, { recursive: true, force: true })
 	})
 
-	const forkClient = (transport: { request: (...args: any[]) => Promise<any> }) =>
+	const forkClient = (snapshotPath: string, transport: { request: (...args: any[]) => Promise<any> }) =>
 		createTestSnapshotClient({
 			fork: { transport: custom(transport)({ retryCount: 0 }), blockTag: forkBlock },
 			test: { resolveSnapshotPath: () => snapshotPath, autosave: 'onRequest' },
 		})
 
-	it('forks upstream state and runs every matcher family against the fork', async () => {
+	it('checks forked addresses, events, account state, reverts and balances', async () => {
+		const snapshotPath = join(dir, 'matchers.snap.json')
+		let upstreamRequests = 0
 		const client = forkClient(
+			snapshotPath,
 			asForkUpstream(upstream, () => {
 				upstreamRequests++
 			}),
 		)
+		onTestFinished(() => client.server.stop())
 		const simple = SimpleContract.withAddress(simpleAddress)
 		const errors = ErrorContract.withAddress(errorAddress)
 
@@ -165,26 +167,44 @@ describe('fork, snapshot, and assert end to end', () => {
 			'This is a string error message',
 		)
 
+		await expect(simpleAddress).toBeInitializedAccount(client)
+		await expect(simpleAddress).toHaveState(client, { balance: 0n, nonce: 1n })
+
 		const value = parseEther('1')
 		await expect(
 			client.tevmCall({ from: user.address, to: recipient.address, value, addToBlockchain: true }),
 		).toChangeBalance(client, recipient.address, value)
 
-		await client.server.stop()
 		expect(upstreamRequests).toBeGreaterThan(0)
 		expect(existsSync(snapshotPath)).toBe(true)
 		expect(Object.keys(JSON.parse(readFileSync(snapshotPath, 'utf8'))).length).toBeGreaterThan(0)
 	})
 
 	it('replays the fork from the snapshot without touching upstream', async () => {
-		const client = forkClient({
+		const snapshotPath = join(dir, 'replay.snap.json')
+		const simple = SimpleContract.withAddress(simpleAddress)
+		let upstreamRequests = 0
+		const recorder = forkClient(
+			snapshotPath,
+			asForkUpstream(upstream, () => {
+				upstreamRequests++
+			}),
+		)
+		try {
+			expect((await recorder.tevmContract(simple.read.get())).data).toBe(7n)
+			expect(upstreamRequests).toBeGreaterThan(0)
+		} finally {
+			await recorder.server.stop()
+		}
+
+		const client = forkClient(snapshotPath, {
 			request: async () => {
 				throw new Error('upstream must not be called when the snapshot is warm')
 			},
 		})
-		const { data } = await client.tevmContract(SimpleContract.withAddress(simpleAddress).read.get())
+		onTestFinished(() => client.server.stop())
+		const { data } = await client.tevmContract(simple.read.get())
 		expect(data).toBe(7n)
-		await client.server.stop()
 	})
 
 	it('exposes test-utils helpers from dist', () => {

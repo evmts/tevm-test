@@ -28,6 +28,7 @@ namespace TevmTestVerify
 #assert_axioms
   Hex.value_trim Hex.trim_idem Hex.trim_length_even
   Hex.equalHex_refl Hex.equalHex_symm Hex.equalHex_trans Hex.equalHex_zero_cons
+  Hex.equalHex_trim_left Hex.equalHex_trim_right
   Hex.equalHex_sound Hex.equalHex_complete Hex.equalHex_iff_value_eq Hex.equalHex_nil_iff
 
 #assert_axioms
@@ -41,13 +42,17 @@ namespace TevmTestVerify
   Snapshot.wf_snapshot Snapshot.wf_revertTo
 
 #assert_axioms
-  RpcCache.hit RpcCache.miss RpcCache.passthrough RpcCache.cache_stable
+  RpcCache.hit RpcCache.miss RpcCache.pending RpcCache.passthrough RpcCache.cache_stable
   RpcCache.replay_deterministic RpcCache.replay_ignores_upstream RpcCache.calls_monotone
   RpcCache.transparent
+  RpcCache.merge_idempotent RpcCache.agreeing_commute RpcCache.conflict_order
+  RpcCache.untouched_across_saves RpcCache.warm_trace RpcCache.passthrough_trace
+  RpcCache.merge_preserves RpcCache.later_edit_wins RpcCache.retry_equivalent RpcCache.disjoint_commute
 
 #assert_axioms
   CacheKey.static_resolve_stable CacheKey.dynamic_tags_not_static
   CacheKey.latest_is_head_dependent CacheKey.unlabeled_collision
   CacheKey.lookup_encode CacheKey.encode_injective
+  CacheKey.encode_append CacheKey.encode_append_injective
 
 end TevmTestVerify

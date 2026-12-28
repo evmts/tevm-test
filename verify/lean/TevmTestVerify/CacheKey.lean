@@ -171,6 +171,21 @@ theorem encode_injective {V : Type} (r₁ r₂ : Record V) (schema : List Nat)
   intro l hl
   rw [← lookup_encode r₁ l schema hnd hl, ← lookup_encode r₂ l schema hnd hl, h]
 
+/-- Encoding two schema segments separately preserves the order of present fields. -/
+theorem encode_append {V : Type} (r : Record V) (left right : List Nat) :
+    encode r (left ++ right) = encode r left ++ encode r right := by
+  induction left with
+  | nil => rfl
+  | cons k ks ih => cases hk : r k <;> simp [encode, hk, ih]
+
+/-- Joining independently encoded segments still identifies each field in a duplicate-free schema. -/
+theorem encode_append_injective {V : Type} (r₁ r₂ : Record V)
+    (left right : List Nat) (hnd : (left ++ right).Nodup)
+    (h : encode r₁ left ++ encode r₁ right = encode r₂ left ++ encode r₂ right) :
+    ∀ l ∈ left ++ right, r₁ l = r₂ l := by
+  apply encode_injective r₁ r₂ (left ++ right) hnd
+  simpa only [encode_append] using h
+
 /-! ### Non-vacuity witnesses -/
 
 example : encode (fun l => if l = 0 then some 7 else none) [0, 1] = [(0, 7)] := by decide

@@ -74,7 +74,9 @@ describe('toEmit', () => {
 					"Expected event ValueSet to be emitted with the specified arguments, but it wasn't found in any of the 1 emitted events",
 				)
 				expect(error.actual).toEqual([100n])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should fail without contract', async () => {
@@ -111,7 +113,9 @@ describe('toEmit', () => {
 					"Expected event ValueSet to be emitted with the specified named arguments, but it wasn't found in any of the 1 emitted events",
 				)
 				expect(error.actual).toEqual([{ newValue: 100n }])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should fail with invalid argument names', async () => {
@@ -125,7 +129,9 @@ describe('toEmit', () => {
 					"Expected event ValueSet to be emitted with the specified named arguments, but it wasn't found in any of the 1 emitted events",
 				)
 				expect(error.actual).toEqual([{ newValue: 100n }])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should fail with both right and wrong arguments', async () => {
@@ -139,7 +145,9 @@ describe('toEmit', () => {
 					"Expected event ValueSet to be emitted with the specified named arguments, but it wasn't found in any of the 1 emitted events",
 				)
 				expect(error.actual).toEqual([{ newValue: 100n }])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should fail without contract', async () => {

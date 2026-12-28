@@ -26,22 +26,29 @@ export const createCachedTransport = <
 	snapshotManager: SnapshotManager,
 	autosave: SnapshotAutosaveMode,
 ): { request: TEip1193RequestFn } => {
-	const request = 'request' in originalTransport ? originalTransport.request : originalTransport({}).request
+	// A provider method may read connection state through its receiver.
+	const provider = 'request' in originalTransport ? originalTransport : originalTransport({})
 
 	return {
 		request: async (_params, options) => {
 			const params = _params as EIP1193Parameters<EIP1474Methods> & { jsonrpc: string }
 			// If it's not a cached method, pass through to original
-			if (!isCachedJsonRpcMethod(params)) return request(params, options)
+			if (!isCachedJsonRpcMethod(params)) return provider.request(params, options)
 
 			// Generate cache key
 			const cacheKey = ethMethodToCacheKey(params.method)(params)
 
-			// Check if we have a cached response
-			if (snapshotManager.has(cacheKey)) return snapshotManager.get(cacheKey)
+			// A null receipt means "not yet mined". Older snapshot files may contain
+			// that temporary answer. Other cacheable methods can have stable nulls.
+			const receipt = params.method === 'eth_getTransactionReceipt' || params.method === 'eth_getUserOperationReceipt'
+			if (snapshotManager.has(cacheKey)) {
+				const cached = snapshotManager.get(cacheKey)
+				if (!receipt || cached !== null) return cached
+			}
 
 			// Otherwise fetch and cache the response
-			const response = await request(params, options)
+			const response = await provider.request(params, options)
+			if (receipt && response === null) return response
 			snapshotManager.set(cacheKey, response)
 
 			if (autosave === 'onRequest') await snapshotManager.save()

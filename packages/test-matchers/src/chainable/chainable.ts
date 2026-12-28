@@ -183,16 +183,9 @@ const executeMatcherLogic = async <TName extends string, TArgs extends readonly 
 	// Build chain state AFTER we have the actual object
 	const chainState = buildChainState(context, chaiUtils)
 
-	// Store and restore negation flag properly
-	const currentNegated = chaiUtils.flag(context, 'negate') === true
-	chaiUtils.flag(context, 'negate', isNegated)
-
 	const result = await (vitestMatcher(actualObj, ...args, chainState) as Promise<MatcherResult<TState>>)
 
 	expectResult(result, isNegated)
-
-	// Restore negation flag
-	chaiUtils.flag(context, 'negate', currentNegated)
 
 	// Store the results for future chained matchers
 	storeChainState(context, chaiUtils, name, actualObj, args, result)
@@ -216,7 +209,9 @@ function makeVitestAsyncChainable<
 	// A pre-existing callPromise means an earlier matcher in this chain owns it.
 	const isChained = chaiUtils.flag(this, 'callPromise') !== undefined
 	setupPromise(this, chaiUtils)
+	// Capture and reset negation synchronously, before the next matcher in the chain reads it.
 	const isNegated = chaiUtils.flag(this, 'negate') === true
+	chaiUtils.flag(this, 'negate', false)
 
 	// Get the current object (might be a Promise)
 	const obj = chaiUtils.flag(this, 'object')

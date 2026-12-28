@@ -35,72 +35,54 @@ describe('toChangeTokenBalances', () => {
 	})
 
 	describe('with transactions that change token balances', () => {
-		it('should work with a contract call that affects all addresses', async () => {
-			await expect(
-				contractHandler(node)({
-					...tokenContract.write.transfer(recipient.address, amount),
-					from: sender.address,
-					addToBlockchain: true,
-				}),
-			).toChangeTokenBalances(node, tokenContract, [
+		const transfer = () =>
+			contractHandler(node)({
+				...tokenContract.write.transfer(recipient.address, amount),
+				from: sender.address,
+				addToBlockchain: true,
+			})
+
+		it('should match a resolved transfer that affects all addresses', async () => {
+			const result = await transfer()
+			await expect(result).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 
 		it('should work with a contract call that affects some addresses', async () => {
 			const unrelatedAccount = PREFUNDED_ACCOUNTS[3]
 
-			await expect(
-				contractHandler(node)({
-					...tokenContract.write.transfer(recipient.address, amount),
-					from: sender.address,
-					addToBlockchain: true,
-				}),
-			).toChangeTokenBalances(node, tokenContract, [
+			await expect(transfer()).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 				{ account: unrelatedAccount, amount: 0n },
 			])
 		})
 
 		it('should work with promises that resolve to call results', async () => {
-			await expect(
-				contractHandler(node)({
-					...tokenContract.write.transfer(recipient.address, amount),
-					from: sender.address,
-					addToBlockchain: true,
-				}),
-			).toChangeTokenBalances(node, tokenContract, [
+			await expect(transfer()).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 
 		it('should work with resolved tx hash', async () => {
-			const { txHash } = await contractHandler(node)({
-				...tokenContract.write.transfer(recipient.address, amount),
-				from: sender.address,
-				addToBlockchain: true,
-			})
+			const { txHash } = await transfer()
 			await expect(txHash).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 
 		it('should work with resolved tx receipt', async () => {
-			const { txHash } = await contractHandler(node)({
-				...tokenContract.write.transfer(recipient.address, amount),
-				from: sender.address,
-				addToBlockchain: true,
-			})
+			const { txHash } = await transfer()
 			if (!txHash) throw new Error('txHash is undefined')
 			const txReceipt = { transactionHash: txHash }
 
 			await expect(txReceipt).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -amount },
-				{ account: recipient, amount: 0n },
+				{ account: recipient, amount },
 			])
 		})
 	})
@@ -115,7 +97,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract.address, [
 				{ account: sender.address, amount: -amount },
-				{ account: recipient.address, amount: 0n },
+				{ account: recipient.address, amount },
 			])
 		})
 
@@ -128,7 +110,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: (-amount).toString() },
-				{ account: recipient, amount: '0' },
+				{ account: recipient, amount: amount.toString() },
 			])
 		})
 
@@ -143,7 +125,7 @@ describe('toChangeTokenBalances', () => {
 				}),
 			).toChangeTokenBalances(node, tokenContract, [
 				{ account: sender, amount: -smallAmount },
-				{ account: recipient, amount: 0 },
+				{ account: recipient, amount: smallAmount },
 			])
 		})
 	})
@@ -238,7 +220,7 @@ describe('toChangeTokenBalances', () => {
 					}),
 				).not.toChangeTokenBalances(node, tokenContract, [
 					{ account: sender.address, amount: -amount },
-					{ account: recipient.address, amount: 0n },
+					{ account: recipient.address, amount },
 				]),
 			).rejects.toThrowError(
 				'Expected transaction not to change token balances by the specified amounts, but all of them passed',
@@ -278,7 +260,7 @@ describe('toChangeTokenBalances', () => {
 				)
 				expect(error.actual).toEqual([
 					{ account: sender.address, amount: -amount },
-					{ account: recipient.address, amount: 0n },
+					{ account: recipient.address, amount },
 				])
 				expect(error.expected).toEqual([
 					{ account: sender.address, amount: -amount },

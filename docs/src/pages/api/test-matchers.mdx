@@ -13,7 +13,7 @@ interfaces:
 import '@tevm/test-matchers'
 ```
 
-Peer dependencies: `tevm >= 1.0.0`, `viem ^2.49.3`. Requires Node ≥ 24.
+This workspace package requires Node.js `^24.24.0 || ^26.15.1` and peers `tevm ^1.0.0-rc.151` and `viem ^2.58.14`.
 
 Every matcher that touches chain state accepts either a `TevmNode` or a viem `Client`. When given
 something with a `request` method it is wrapped in `createTevmNode({ fork: { transport: client } })`.
@@ -30,8 +30,9 @@ toEmit(eventSignature: string): ChainableAssertion
 toEmit(eventSelector: Hex): ChainableAssertion
 ```
 
-Asserts the transaction emitted the event. `received` may be a transaction hash, a receipt, a Tevm call
-result, or a promise for any of those. With the contract form, the chained argument matchers are typed
+Asserts the transaction emitted the event. Pass a receipt, a Tevm call result with `logs`, or a
+promise for either. For a mined hash, call `client.getTransactionReceipt({ hash })` first.
+With the contract form, the chained argument matchers are typed
 from `ExtractAbiEvent<TAbi, TEventName>`.
 
 ### `withEventArgs`

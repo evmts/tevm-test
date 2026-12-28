@@ -162,6 +162,12 @@ def _statement_end(text: str, start: int) -> int:
                 if text[k:eol].strip():
                     break
                 k = eol + 1
+            # Biome puts the closing generic delimiter at column zero, immediately
+            # before the parameter list. Continue into that list without treating
+            # comparisons or arrow tokens elsewhere as balanced angle brackets.
+            if k < n and re.match(r"^\s*>[ \t]*\(", text[k:eol]):
+                i = k
+                continue
             if k >= n or _indent_of(text[k : text.find("\n", k) if text.find("\n", k) != -1 else n]) <= base_indent:
                 return i
         i += 1
@@ -279,6 +285,8 @@ LEAN_MODEL_SOURCES: Dict[str, Sequence[object]] = {
         SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.get"),
         SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.set"),
         SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.has"),
+        SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.save"),
+        SourceRef(SNAPSHOT_MANAGER, "SnapshotManager.write"),
     ],
     "verify/lean/TevmTestVerify/CacheKey.lean": [
         SourceRef(IS_CACHED, "isStaticBlockTag"),
@@ -340,6 +348,26 @@ valid hex string and normalizing a cache key twice cannot change it.""",
      (not (isUpperAF (lower c)))
      (= (lower (lower c)) (lower c)))""",
         sources=[SourceRef(NORMALIZE_HEX, "normalizeHex"), SourceRef(NORMALIZE_BLOCK_TAG, "normalizeBlockTag")],
+    )
+)
+
+theorem(
+    Theorem(
+        name="canonical_block_hash_key_injective",
+        claim="""For normalized hash strings beginning with 0x, two encoded keys agree
+exactly when both the hash and the canonicality requirement agree.
+The optional flag is modeled after defaulting an omitted value to false.""",
+        logic="QF_SLIA",
+        decls="""(declare-const h1 String)
+(declare-const h2 String)
+(declare-const strict1 Bool)
+(declare-const strict2 Bool)
+(define-fun encode ((h String) (strict Bool)) String
+  (ite strict (str.++ "canonical:" h) h))""",
+        hyps=['(str.prefixof "0x" h1)', '(str.prefixof "0x" h2)'],
+        goal="""(= (= (encode h1 strict1) (encode h2 strict2))
+   (and (= h1 h2) (= strict1 strict2)))""",
+        sources=[SourceRef(NORMALIZE_BLOCK_TAG, "normalizeBlockTag")],
     )
 )
 
@@ -526,19 +554,22 @@ isCachedJsonRpcMethod never caches a response that depends on the chain head."""
     )
 )
 
-TRANSPORT = """; SnapshotManager: `present` is has(key), `vals` is get(key)
+TRANSPORT = """; SnapshotManager: present denotes replayable entries, excluding legacy null receipts
 (declare-fun cacheable (Int) Bool)   ; isCachedJsonRpcMethod(request)
+(declare-fun recordable (Int Int) Bool) ; false for pending receipt responses
 (declare-fun keyOf (Int) Int)        ; ethMethodToCacheKey(method)(request)
 (declare-fun upstream (Int Int) Int) ; answer of the n-th upstream call for a request
 (define-fun hit ((present (Array Int Bool)) (r Int)) Bool
   (and (cacheable r) (select present (keyOf r))))
 (define-fun miss ((present (Array Int Bool)) (r Int)) Bool
   (and (cacheable r) (not (select present (keyOf r)))))
+(define-fun record ((present (Array Int Bool)) (calls Int) (r Int)) Bool
+  (and (miss present r) (recordable r (upstream calls r))))
 ; createCachedTransport request(): state after the call
-(define-fun nextPresent ((present (Array Int Bool)) (r Int)) (Array Int Bool)
-  (ite (miss present r) (store present (keyOf r) true) present))
+(define-fun nextPresent ((present (Array Int Bool)) (calls Int) (r Int)) (Array Int Bool)
+  (ite (record present calls r) (store present (keyOf r) true) present))
 (define-fun nextVals ((present (Array Int Bool)) (vals (Array Int Int)) (calls Int) (r Int)) (Array Int Int)
-  (ite (miss present r) (store vals (keyOf r) (upstream calls r)) vals))
+  (ite (record present calls r) (store vals (keyOf r) (upstream calls r)) vals))
 (define-fun nextCalls ((present (Array Int Bool)) (calls Int) (r Int)) Int
   (ite (hit present r) calls (+ calls 1)))
 ; createCachedTransport request(): returned response
@@ -567,7 +598,7 @@ leaves the snapshot map untouched. (AGENTS.md invariant 1.)""",
         hyps=["(cacheable r)", "(select present (keyOf r))"],
         goal="""(and (= (nextCalls present calls r) calls)
      (= (response present vals calls r) (select vals (keyOf r)))
-     (= (nextPresent present r) present)
+     (= (nextPresent present calls r) present)
      (= (nextVals present vals calls r) vals))""",
         sources=TRANSPORT_SOURCES,
     )
@@ -577,14 +608,14 @@ theorem(
     Theorem(
         name="cached_transport_miss_calls_once_and_records",
         claim="""For EVERY cache state and request: when the request is cacheable and its key is not
-recorded, the transport makes exactly one upstream call, returns that answer and
+recorded and the answer is recordable, the transport calls upstream once, returns and
 records exactly that answer under the key.""",
         logic="QF_AUFLIA",
         decls=TRANSPORT,
-        hyps=["(cacheable r)", "(not (select present (keyOf r)))"],
+        hyps=["(cacheable r)", "(not (select present (keyOf r)))", "(recordable r (upstream calls r))"],
         goal="""(and (= (nextCalls present calls r) (+ calls 1))
      (= (response present vals calls r) (upstream calls r))
-     (select (nextPresent present r) (keyOf r))
+     (select (nextPresent present calls r) (keyOf r))
      (= (select (nextVals present vals calls r) (keyOf r)) (upstream calls r)))""",
         sources=TRANSPORT_SOURCES,
     )
@@ -601,7 +632,7 @@ persisted.""",
         hyps=["(not (cacheable r))"],
         goal="""(and (= (nextCalls present calls r) (+ calls 1))
      (= (response present vals calls r) (upstream calls r))
-     (= (nextPresent present r) present)
+     (= (nextPresent present calls r) present)
      (= (nextVals present vals calls r) vals))""",
         sources=TRANSPORT_SOURCES,
     )
@@ -615,7 +646,7 @@ with the same value after the request. Snapshot entries are write-once.""",
         logic="QF_AUFLIA",
         decls=TRANSPORT + "\n(declare-const k Int)",
         hyps=["(select present k)"],
-        goal="""(and (select (nextPresent present r) k)
+        goal="""(and (select (nextPresent present calls r) k)
      (= (select (nextVals present vals calls r) k) (select vals k)))""",
         sources=TRANSPORT_SOURCES,
     )
@@ -625,19 +656,39 @@ theorem(
     Theorem(
         name="cached_transport_replay_is_deterministic",
         claim="""For EVERY cache state and two consecutive cacheable requests with the same cache key:
-the second response equals the first and the second request makes no upstream
+after a hit or recordable miss, the second response equals the first with no upstream
 call, even though the upstream may answer differently on every call.""",
         logic="QF_AUFLIA",
         decls=TRANSPORT
         + """
 (declare-const r2 Int)
-(define-fun present1 () (Array Int Bool) (nextPresent present r))
+(define-fun present1 () (Array Int Bool) (nextPresent present calls r))
 (define-fun vals1 () (Array Int Int) (nextVals present vals calls r))
 (define-fun calls1 () Int (nextCalls present calls r))""",
-        hyps=["(cacheable r)", "(cacheable r2)", "(= (keyOf r2) (keyOf r))"],
+        hyps=[
+            "(cacheable r)", "(cacheable r2)", "(= (keyOf r2) (keyOf r))",
+            "(or (hit present r) (recordable r (upstream calls r)))",
+        ],
         goal="""(and (= (response present1 vals1 calls1 r2) (response present vals calls r))
      (= (nextCalls present1 calls1 r2) calls1)
      (<= calls1 (+ calls 1)))""",
+        sources=TRANSPORT_SOURCES,
+    )
+)
+
+theorem(
+    Theorem(
+        name="cached_transport_pending_retries",
+        claim="""A cacheable miss with a pending receipt returns that response, preserves
+all entries and leaves the next poll free to reach upstream again.""",
+        logic="QF_AUFLIA",
+        decls=TRANSPORT,
+        hyps=["(miss present r)", "(not (recordable r (upstream calls r)))"],
+        goal="""(and (= (nextCalls present calls r) (+ calls 1))
+     (= (response present vals calls r) (upstream calls r))
+     (= (nextPresent present calls r) present)
+     (= (nextVals present vals calls r) vals)
+     (= (nextCalls (nextPresent present calls r) (nextCalls present calls r) r) (+ calls 2)))""",
         sources=TRANSPORT_SOURCES,
     )
 )
@@ -1030,6 +1081,19 @@ def self_test() -> List[str]:
     expect("param === 'earliest')" in arrow and "isStaticTxParams" not in arrow, "multi-line arrows are extracted whole")
     _, fn = extract_span(SourceRef(TO_BE_HEX, "toBeHex"))
     expect(fn.rstrip().endswith("}") and "Expected ${received} to be" in fn, "functions with template literals are extracted")
+
+    for path, name, marker in [
+        (CACHED_TRANSPORT, "createCachedTransport", "snapshotManager.set("),
+        (SNAPSHOT_CLIENT, "createTestSnapshotClient", "createMemoryClient("),
+    ]:
+        generic = SourceRef(path, name)
+        code = read_source(path)
+        _, body = extract_span(generic, code)
+        expect(marker in body and body.rstrip().endswith("}"), f"{name}: complete generic body")
+        edited = code.replace(marker, "changedCall(")
+        expect(span_hash(generic, edited) != span_hash(generic, code), f"{name}: body edits change pin")
+        neighbor = code + "\nexport const unrelated = () => 1\n"
+        expect(span_hash(generic, neighbor) == span_hash(generic, code), f"{name}: excludes next declaration")
 
     # 7. The solver wiring fails closed: a false claim is not reported `unsat`,
     #    and garbage input is an error.

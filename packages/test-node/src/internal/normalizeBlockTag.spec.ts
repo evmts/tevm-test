@@ -106,11 +106,8 @@ describe('normalizeBlockTag', () => {
 	})
 
 	it('should throw error for object with only undefined values', () => {
-		const blockIdentifier: RpcBlockIdentifier = {
-			blockHash: undefined,
-			// @ts-expect-error - blockNumber is required
-			blockNumber: undefined,
-		}
+		const blockIdentifier = { blockHash: undefined, blockNumber: undefined }
+		// @ts-expect-error - at least one block identifier is required
 		expect(() => normalizeBlockTag(blockIdentifier)).toThrow('Invalid block tag')
 	})
 

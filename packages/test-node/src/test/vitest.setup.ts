@@ -1,4 +1,4 @@
-import { beforeAll, vi } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import { createTestSnapshotClient } from '../createTestSnapshotClient.js'
 import type { TestSnapshotClient } from '../types.js'
 import { BLOCK_NUMBER, chain } from './constants.js'
@@ -44,6 +44,9 @@ export const client: TestSnapshotClient = createTestSnapshotClient({
 		blockTag: BigInt(BLOCK_NUMBER) + 1n,
 	},
 	common: chain,
+	// Property suites own their temporary files. Keep the shared mock fork in memory
+	// there, while the method suites still exercise automatic recording.
+	test: { autosave: expect.getState().testPath?.endsWith('.fuzz.spec.ts') ? 'onSave' : 'onRequest' },
 })
 
 beforeAll(async () => {

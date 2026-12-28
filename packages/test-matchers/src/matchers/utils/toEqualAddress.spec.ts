@@ -1,5 +1,6 @@
 import type { Hex } from 'viem'
 import { describe, expect, it } from 'vitest'
+import { toEqualAddress } from './toEqualAddress.js'
 
 describe('toEqualAddress', () => {
 	const validAddressPairs: [Hex, Hex][] = [
@@ -51,6 +52,25 @@ describe('toEqualAddress', () => {
 		validAddressPairs.forEach(([addr1, addr2]) => {
 			expect(() => expect(addr1).not.toEqualAddress(addr2)).toThrow()
 		})
+	})
+
+	it('should reject a non-string received value with its value and type', () => {
+		expect(() => expect(42).toEqualAddress('0x0000000000000000000000000000000000000000')).toThrow(
+			/^Expected 42 to be a string, but got number$/,
+		)
+	})
+
+	it('should reject a non-string expected value with its value and type', () => {
+		expect(() => expect('0x0000000000000000000000000000000000000000').toEqualAddress(null)).toThrow(
+			/^Expected null to be a string, but got object$/,
+		)
+	})
+
+	it('should report the received type first when both operands are non-strings', () => {
+		const result = toEqualAddress(42, null)
+
+		expect(result.pass).toBe(false)
+		expect(result.message()).toBe('Expected 42 to be a string, but got number')
 	})
 
 	it('should provide helpful error messages', () => {

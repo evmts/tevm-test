@@ -25,7 +25,7 @@ export const toCallContractFunction = async <
 	const calldataMap = await getSelectorToCalldataMap(client, contract.address, received)
 
 	// If it's a selector or signature
-	if (isHex(functionIdentifier) || functionIdentifier.includes('function') || functionIdentifier.includes('(')) {
+	if (isHex(functionIdentifier) || functionIdentifier.includes('(')) {
 		const functionSelector = isHex(functionIdentifier) ? functionIdentifier : AbiItem.getSelector(functionIdentifier)
 
 		const pass = calldataMap.has(functionSelector)

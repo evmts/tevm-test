@@ -69,7 +69,7 @@ const client = createTestSnapshotClient({
 
 // Start HTTP server
 await client.server.start()
-console.log(client.server.rpcUrl)  // http://localhost:8545
+console.log(client.server.rpcUrl)  // http://localhost:<port> (assigned at start)
 
 // Connect other clients to the server (these will hit the server directly and not be cached)
 const otherClient = createClient({
@@ -259,6 +259,8 @@ src/
 
 No configuration needed - snapshot paths are resolved automatically using Vitest's test context.
 
+When upgrading, record `eth_createAccessList` requests once with the upstream available before running offline. Older recordings cannot distinguish state overrides. The new keys keep each override separate, including calls without overrides.
+
 ## Examples
 
 ### Global Setup
@@ -340,3 +342,19 @@ const client = createTestSnapshotClient({
 
 // Snapshots saved to custom-snapshots/my-test.snap.json
 ```
+### Polling for receipts
+
+A pending `eth_getTransactionReceipt` or `eth_getUserOperationReceipt` can return
+`null`. The transport asks upstream again on the next poll, including when an
+older file contains a pending receipt. Once a receipt arrives, it can replay
+offline. Stable null results for other cacheable methods still replay.
+
+### Sharing a snapshot file
+
+Transports using one loaded copy of `@tevm/test-node` can save to the same path.
+Saves merge only edited entries, in save-call order. When two writers edit the same
+key, the later save wins. Reopen a transport to read another writer's changes.
+A failed save rejects and its changes are retried on the next save.
+
+Use separate files for separate processes, worker threads, or isolated test modules.
+Atomic file replacement prevents partial reads but does not coordinate those writers.

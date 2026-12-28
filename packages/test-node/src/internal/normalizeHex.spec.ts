@@ -85,3 +85,9 @@ describe('normalizeHex', () => {
 		expect(result).toBe('0xabcdef')
 	})
 })
+
+it('should preserve leading zero bytes when lowercasing hex', () => {
+	const hex: Hex = '0x0000AB'
+	const result = normalizeHex(hex)
+	expect(result).toBe('0x0000ab')
+})

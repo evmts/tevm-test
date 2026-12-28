@@ -1,4 +1,4 @@
-import { contractHandler, deployHandler } from '@tevm/actions'
+import { contractHandler, deployHandler, ethGetTransactionReceiptHandler } from '@tevm/actions'
 import { AdvancedContract } from '@tevm/contract'
 import { createMemoryClient } from '@tevm/memory-client'
 import { createTevmNode } from '@tevm/node'
@@ -337,42 +337,31 @@ describe('toCallContractFunction', () => {
 	})
 
 	describe('transaction types', () => {
-		it('should work with contract call result', async () => {
-			const result = await contractHandler(node)({
+		const setNumber = () =>
+			contractHandler(node)({
 				...contract.write.setNumber(100n),
 				from: sender.address,
 				addToBlockchain: true,
 			})
-			await expect(result).toCallContractFunction(node, contract, 'setNumber')
+
+		it('should work with contract call result', async () => {
+			await expect(await setNumber()).toCallContractFunction(node, contract, 'setNumber')
 		})
 
 		it('should work with transaction hash', async () => {
-			const { txHash } = await contractHandler(node)({
-				...contract.write.setNumber(100n),
-				from: sender.address,
-				addToBlockchain: true,
-			})
+			const { txHash } = await setNumber()
 			await expect(txHash).toCallContractFunction(node, contract, 'setNumber')
 		})
 
-		it('should work with promise that resolves to call result', async () => {
-			await expect(
-				contractHandler(node)({
-					...contract.write.setNumber(100n),
-					from: sender.address,
-					addToBlockchain: true,
-				}),
-			).toCallContractFunction(node, contract, 'setNumber')
+		it('should work with a promise that resolves to a mined receipt', async () => {
+			const { txHash } = await setNumber()
+			assert(txHash, 'transaction hash is undefined')
+			const receipt = ethGetTransactionReceiptHandler(node)({ hash: txHash })
+			await expect(receipt).toCallContractFunction(node, contract, 'setNumber')
 		})
 
 		it('should work with promise that resolves to transaction hash', async () => {
-			await expect(
-				contractHandler(node)({
-					...contract.write.setNumber(100n),
-					from: sender.address,
-					addToBlockchain: true,
-				}).then((res) => res.txHash),
-			).toCallContractFunction(node, contract, 'setNumber')
+			await expect(setNumber().then((res) => res.txHash)).toCallContractFunction(node, contract, 'setNumber')
 		})
 	})
 
@@ -428,7 +417,9 @@ describe('toCallContractFunction', () => {
 					`transaction calling function with selector ${toFunctionSelector('function setAddress(address)')}`,
 				)
 				expect(error.actual).toStrictEqual([toFunctionSelector('function setNumber(uint256)')])
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should provide a helpful error message when the provided arguments do not match', async () => {
@@ -446,7 +437,9 @@ describe('toCallContractFunction', () => {
 				expect(error.message).toBe('Expected transaction to call function with the specified arguments')
 				expect(error.expected).toStrictEqual([200n])
 				expect(error.actual).toStrictEqual({ 0: [100n] }) // we can have multiple calls with various calldata that will be listed here
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 
 		it('should provide a helpful error message when the provided namedarguments do not match', async () => {
@@ -464,7 +457,9 @@ describe('toCallContractFunction', () => {
 				expect(error.message).toBe('Expected transaction to call function with the specified arguments')
 				expect(error.expected).toStrictEqual({ newValue: 200n })
 				expect(error.actual).toStrictEqual({ 0: { newValue: 100n } }) // we can have multiple calls with various calldata that will be listed here
+				return
 			}
+			expect.fail('Expected the matcher to reject')
 		})
 	})
 })
