@@ -70,13 +70,14 @@ describe('revert matchers with a rejected transaction', () => {
 		)
 	})
 
-	it('requires every positional argument', async () => {
+	it('accepts leading positional arguments and rejects wrong or extra ones', async () => {
 		const data = encodeErrorResult({ abi, errorName: 'InsufficientBalance', args: [5n, 9n] })
 		const assertion = () =>
 			untyped(expect(revertWith(data)).toBeRevertedWithError(client, { abi }, 'InsufficientBalance'))
 
 		await assertion().withErrorArgs(5n, 9n)
-		for (const args of [[], [5n]]) {
+		await assertion().withErrorArgs(5n)
+		for (const args of [[9n], [5n, 8n], [5n, 9n, 1n]]) {
 			await expect(assertion().withErrorArgs(...args)).rejects.toThrow(
 				'Expected transaction to revert with the specified arguments',
 			)
