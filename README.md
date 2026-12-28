@@ -84,7 +84,7 @@ pnpm docs:build
 
 ## Development
 
-This repository requires Node 26 or later and pnpm 12.
+For development, use Node.js 26.15.1 from `.nvmrc` and pnpm 12.30.1 from `package.json`. The supported Node.js range is `^26.15.1`.
 
 ```sh
 pnpm install
@@ -116,7 +116,7 @@ Every number below was produced by the listed command on Node 26.5.0, Lean 4.35.
 | Layer | What it establishes | Result | Command |
 | --- | --- | --- | --- |
 | Lean 4 proofs ([`verify/lean`](./verify/lean)) | `toEqualHex` passes exactly when two nonempty hex strings are numerically equal; checkpoint/revert and `evm_snapshot`/`evm_revert` restore state exactly and snapshot ids are single use; a cache hit never reaches upstream and replay is deterministic; labeled cache keys are injective | 7 modules, 73 theorems, 25 non-vacuity examples, 42 theorems axiom-audited, 0 `sorry`, 0 warnings | `pnpm verify:lean` |
-| SMT-LIB2 proofs ([`verify/smt`](./verify/smt)) | Case folding, sort order and size arithmetic of hex strings; matcher symmetry; the static block tag gate; cache hit/miss/write-once transitions; snapshot id freshness | 17 `unsat` theorems + 2 `sat` witnesses + 15 vacuity checks = 34/34 queries | `pnpm verify:smt` |
+| SMT-LIB2 proofs ([`verify/smt`](./verify/smt)) | Case folding, sort order and size arithmetic of hex strings; matcher symmetry; the static block tag gate and canonical hash keys; cache hit/miss/write-once transitions; snapshot id freshness | 19 `unsat` theorems + 2 `sat` witnesses + 17 vacuity checks = 38/38 queries | `pnpm verify:smt` |
 | Source pins ([`model_pins.json`](./verify/smt/model_pins.json)) | An edit to a modeled function, or a bump of a modeled dependency, fails CI until the model is re-reviewed | 22 pins (18 TypeScript spans, 4 dependency versions); self-test proves the guards fail closed | `python3 verify/smt/run_smt_suite.py --self-test` |
 | Differential fuzz | The Lean definitions, run as an oracle, agree with the production TypeScript | 4,700 vectors (4,000 hex, 400 journal, 100 snapshot, 200 cache), 19,522 comparisons, 0 mismatches | `pnpm test:fuzz:differential` |
 | Stateful fuzz | State manager, RPC snapshot cache, `evm_snapshot`/`evm_revert`, adversarial matcher inputs against reference models | 200 + 150 + 400 + 600 operations, 9,708 assertions | `node scripts/fuzz.mjs` |
@@ -150,3 +150,15 @@ provenance once npm trusted publishing is configured for `evmts/tevm-test` and
 ## License
 
 [MIT](./LICENSE)
+
+## Tested behavior
+
+The [fuzz option tests](scripts/fuzz-options.test.mjs) check that `--seed 0x2a` means 42. Repeating `--trials 10 --trials 99` selects 10. Omitting the flag uses the default, while supplying it without a valid count raises an error.
+
+Run from the repository root.
+
+```sh
+node --test --test-concurrency=1 scripts/fuzz-options.test.mjs
+```
+
+If you change a linked test, update this guide in the same change. [How Smithers checks changes](https://github.com/smithersai/action/blob/201f5da6e2334d60b13ad220f33c391a5403cbab/docs/impact.md)

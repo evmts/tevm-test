@@ -106,42 +106,40 @@ const examples: Record<MatcherId, { received: string; expected: string }> = {
 	toEqualHex: { received: '0x00001234', expected: '0x1234' },
 }
 
-export function MatcherPlayground() {
-	const [matcher, setMatcher] = React.useState<MatcherId>('toBeAddress')
-	const [received, setReceived] = React.useState(examples.toBeAddress.received)
-	const [expected, setExpected] = React.useState('')
-	const [strict, setStrict] = React.useState(true)
-	const [exact, setExact] = React.useState(false)
-	const [size, setSize] = React.useState('')
-	const parsed = size.trim() ? Number(size) : undefined
-	const invalidSize = parsed !== undefined && (!Number.isSafeInteger(parsed) || parsed < 0)
+function parseSize(size: string) {
+	if (!size.trim()) return undefined
+	const value = Number(size)
+	return Number.isSafeInteger(value) && value >= 0 ? value : null
+}
 
-	const needsExpected = matchers[matcher].expected
+type PreviewProps = {
+	matcher: MatcherId
+	received: string
+	expected: string
+	strict: boolean
+	exact: boolean
+	size: string
+}
 
-	const onMatcherChange = (id: MatcherId) => {
-		setMatcher(id)
-		setReceived(examples[id].received)
-		setExpected(examples[id].expected)
-	}
-
-	const result = React.useMemo<Result>(() => {
+export function MatcherPreview({ matcher, received, expected, strict, exact, size }: PreviewProps) {
+	const parsed = parseSize(size)
+	const result = React.useMemo<Result | null>(() => {
 		switch (matcher) {
 			case 'toBeAddress':
 				return runToBeAddress(received, strict)
-			case 'toBeHex': {
-				if (invalidSize) {
-					return { pass: false, message: 'Enter a non-negative whole number of bytes.' }
-				}
-				return runToBeHex(received, strict, parsed)
-			}
+			case 'toBeHex':
+				return parsed === null ? null : runToBeHex(received, strict, parsed)
 			case 'toEqualAddress':
 				return runToEqualAddress(received, expected)
 			case 'toEqualHex':
 				return runToEqualHex(received, expected, exact)
 		}
-	}, [matcher, received, expected, strict, exact, invalidSize, parsed])
+	}, [matcher, received, expected, strict, exact, parsed])
 
-	const hexOptions = [!strict && 'strict: false', parsed !== undefined && !invalidSize && `size: ${parsed}`].filter(Boolean).join(', ')
+	const status = !result ? 'input-error' : result.pass ? 'result-pass' : 'result-fail'
+	const hexOptions = [!strict && 'strict: false', typeof parsed === 'number' && `size: ${parsed}`]
+		.filter(Boolean)
+		.join(', ')
 	const args =
 		matcher === 'toBeAddress'
 			? strict
@@ -154,6 +152,49 @@ export function MatcherPlayground() {
 				: matcher === 'toEqualAddress'
 					? JSON.stringify(expected)
 					: `${JSON.stringify(expected)}${exact ? ', { exact: true }' : ''}`
+
+	return (
+		<>
+			{result && (
+				<div className="tevm-playground-assertion">
+					expect(<span>{JSON.stringify(received)}</span>).
+					<span className="tevm-playground-matcher">{matchers[matcher].label}</span>({args})
+				</div>
+			)}
+			<div
+				aria-live="polite"
+				aria-atomic="true"
+				className={`tevm-playground-result tevm-playground-${status}`}
+			>
+				{result ? (
+					<>
+						<span className="tevm-playground-badge">{result.pass ? 'PASS' : 'FAIL'}</span>
+						<span className="tevm-playground-message">{result.message}</span>
+					</>
+				) : (
+					<span id="tevm-pg-size-error">Enter a non-negative whole number of bytes.</span>
+				)}
+			</div>
+		</>
+	)
+}
+
+export function MatcherPlayground() {
+	const [matcher, setMatcher] = React.useState<MatcherId>('toBeAddress')
+	const [received, setReceived] = React.useState(examples.toBeAddress.received)
+	const [expected, setExpected] = React.useState('')
+	const [strict, setStrict] = React.useState(true)
+	const [exact, setExact] = React.useState(false)
+	const [size, setSize] = React.useState('')
+	const invalidSize = parseSize(size) === null
+
+	const needsExpected = matchers[matcher].expected
+
+	const onMatcherChange = (id: MatcherId) => {
+		setMatcher(id)
+		setReceived(examples[id].received)
+		setExpected(examples[id].expected)
+	}
 
 	return (
 		<div className="tevm-playground">
@@ -226,6 +267,7 @@ export function MatcherPlayground() {
 								placeholder="e.g. 32"
 								inputMode="numeric"
 								aria-invalid={invalidSize}
+								aria-describedby={invalidSize ? 'tevm-pg-size-error' : undefined}
 								style={{ width: '6rem', marginLeft: '0.25rem' }}
 								value={size}
 							/>
@@ -242,19 +284,14 @@ export function MatcherPlayground() {
 					</span>
 				</div>
 
-				<div className="tevm-playground-assertion">
-					expect(<span>{JSON.stringify(received)}</span>).
-					<span className="tevm-playground-matcher">{matchers[matcher].label}</span>({args})
-				</div>
-
-				<div
-					aria-live="polite"
-					aria-atomic="true"
-					className={result.pass ? 'tevm-playground-result tevm-playground-result-pass' : 'tevm-playground-result tevm-playground-result-fail'}
-				>
-					<span className="tevm-playground-badge">{result.pass ? 'PASS' : 'FAIL'}</span>
-					<span className="tevm-playground-message">{result.message}</span>
-				</div>
+				<MatcherPreview
+					matcher={matcher}
+					received={received}
+					expected={expected}
+					strict={strict}
+					exact={exact}
+					size={size}
+				/>
 			</div>
 		</div>
 	)

@@ -1,0 +1,5 @@
+{
+  "README.md": [
+    "scripts/fuzz-options.test.mjs"
+  ]
+}

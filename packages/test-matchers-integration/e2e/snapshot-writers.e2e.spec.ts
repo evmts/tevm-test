@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestSnapshotTransport } from '@tevm/test-node'
@@ -151,5 +151,106 @@ describe('@tevm/test-node built ESM consumer', () => {
 		await client.saveSnapshots()
 		expect(await connect(source).request(req)).toEqual(mined)
 		expect(polls).toBe(2)
+	})
+	it('retries an explicit save against a repaired file without losing unrelated entries', async () => {
+		const writer = connect(mockUpstream())
+		await writer.request(block('0x1'))
+		writeFileSync(path, '{unfinished')
+		await expect(writer.saveSnapshots()).rejects.toThrow()
+		expect(readFileSync(path, 'utf8')).toBe('{unfinished')
+		writeFileSync(path, '{"external":"retained"}')
+		await writer.saveSnapshots()
+		expect(JSON.parse(readFileSync(path, 'utf8'))).toHaveProperty('external', 'retained')
+		await expectReplay('0x1')
+	})
+
+	it('publishes the last conflicting response in save order, regardless of fetch order', async () => {
+		const first = connect(mockUpstream())
+		const upstream = mockUpstream()
+		const updated = { ...result('0x1'), hash: `0x${'cd'.repeat(32)}` }
+		const second = connect({
+			request: async (args) => (isProbe(args) ? updated : upstream.request(args)),
+		})
+		expect(await first.request(block('0x1'))).toEqual(result('0x1'))
+		expect(await second.request(block('0x1'))).toEqual(updated)
+		await second.saveSnapshots()
+		expect(await connect(mockUpstream(Infinity)).request(block('0x1'))).toEqual(updated)
+		await first.saveSnapshots()
+		await expectReplay('0x1')
+	})
+
+	it('keeps a loaded reader stable while a fresh reader sees an external replacement', async () => {
+		const initial = connect(mockUpstream())
+		await initial.request(block('0x1'))
+		await initial.saveSnapshots()
+		const previous = connect(mockUpstream(Infinity))
+		const recorded = readFileSync(path, 'utf8')
+		const updated = `0x${'ff'.repeat(32)}`
+		writeFileSync(path, recorded.replace(result('0x1').hash, updated))
+		expect(await previous.request(block('0x1'))).toEqual(result('0x1'))
+		expect(await connect(mockUpstream(Infinity)).request(block('0x1'))).toEqual({ ...result('0x1'), hash: updated })
+	})
+
+	it('does not publish an onSave batch when the caller merely stops the server', async () => {
+		const writer = connect(mockUpstream())
+		await writer.request(block('0x1'))
+		await writer.server.stop()
+		const offline = mockUpstream(Infinity)
+		await expect(connect(offline).request(block('0x1'))).rejects.toThrow('upstream offline')
+		expect(offline.hits).toEqual(['0x1'])
+		await writer.saveSnapshots()
+		await expectReplay('0x1')
+	})
+
+	it('replays a persisted empty log result across equivalent address and topic orderings', async () => {
+		const a: Hex = `0x${'11'.repeat(20)}`
+		const b: Hex = `0x${'22'.repeat(20)}`
+		const x: Hex = `0x${'aa'.repeat(32)}`
+		const y: Hex = `0x${'bb'.repeat(32)}`
+		const logs = (address: Hex[], topics: Hex[][]) =>
+			({ method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x2', address, topics }] }) as const
+		const upstream = mockUpstream()
+		let calls = 0
+		const provider = {
+			request: async (args: Args) => {
+				if (args.method !== 'eth_getLogs') return upstream.request(args)
+				if (++calls > 1) throw new Error('unexpected upstream log request')
+				return []
+			},
+		}
+		const writer = connect(provider)
+		expect(await writer.request(logs([a, b], [[x, y]]))).toEqual([])
+		await writer.saveSnapshots()
+		expect(await connect(provider).request(logs([b, a], [[y, x]]))).toEqual([])
+		expect(calls).toBe(1)
+	})
+
+	it('refreshes a legacy null receipt and replays the mined answer offline', async () => {
+		const hash: Hex = `0x${'34'.repeat(32)}`
+		const req = { method: 'eth_getTransactionReceipt', params: [hash] } as const
+		const upstream = mockUpstream()
+		const mined = { transactionHash: hash, status: '0x1' }
+		let calls = 0
+		const provider = {
+			request: async (args: Args) => {
+				if (args.method !== req.method) return upstream.request(args)
+				calls++
+				return mined
+			},
+		}
+		const writer = connect(provider)
+		await writer.request(req)
+		await writer.saveSnapshots()
+		const entries: Record<string, unknown> = JSON.parse(readFileSync(path, 'utf8'))
+		const key = Object.keys(entries).find((entry) => entry.includes(hash))
+		if (!key) throw new Error('missing receipt recording')
+		entries[key] = null
+		writeFileSync(path, JSON.stringify(entries))
+		const reader = connect(provider)
+		expect(await reader.request(req)).toEqual(mined)
+		expect(calls).toBe(2)
+		await reader.saveSnapshots()
+		expect(await connect(provider).request(req)).toEqual(mined)
+		expect(calls).toBe(2)
 	})
 })

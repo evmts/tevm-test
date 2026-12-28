@@ -353,6 +353,26 @@ valid hex string and normalizing a cache key twice cannot change it.""",
 
 theorem(
     Theorem(
+        name="canonical_block_hash_key_injective",
+        claim="""For normalized hash strings beginning with 0x, two encoded keys agree
+exactly when both the hash and the canonicality requirement agree.
+The optional flag is modeled after defaulting an omitted value to false.""",
+        logic="QF_SLIA",
+        decls="""(declare-const h1 String)
+(declare-const h2 String)
+(declare-const strict1 Bool)
+(declare-const strict2 Bool)
+(define-fun encode ((h String) (strict Bool)) String
+  (ite strict (str.++ "canonical:" h) h))""",
+        hyps=['(str.prefixof "0x" h1)', '(str.prefixof "0x" h2)'],
+        goal="""(= (= (encode h1 strict1) (encode h2 strict2))
+   (and (= h1 h2) (= strict1 strict2)))""",
+        sources=[SourceRef(NORMALIZE_BLOCK_TAG, "normalizeBlockTag")],
+    )
+)
+
+theorem(
+    Theorem(
         name="ascii_lowercase_equality_is_case_insensitivity",
         claim="""For ALL pairs of ASCII code units: toLowerCase() makes them equal exactly when they
 are the same unit or the two cases of one letter. So two cache keys normalized by

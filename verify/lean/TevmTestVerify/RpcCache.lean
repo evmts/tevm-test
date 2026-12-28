@@ -248,6 +248,65 @@ theorem disjoint_commute {K V : Type} (disk first second : K → Option V)
   · simp [mergeEdits, left]
   · simp [mergeEdits, right]
 
+/-- Retrying an already persisted batch is idempotent, even for a present null. -/
+theorem merge_idempotent {K V : Type} (disk batch : K → Option V) :
+    mergeEdits (mergeEdits disk batch) batch = mergeEdits disk batch := by
+  funext k
+  cases h : batch k <;> simp [mergeEdits, h]
+
+/-- Two writers can overlap, provided they agree on every overlapping key. -/
+theorem agreeing_commute {K V : Type} (disk first second : K → Option V)
+    (agree : ∀ k a b, first k = some a → second k = some b → a = b) :
+    mergeEdits (mergeEdits disk first) second = mergeEdits (mergeEdits disk second) first := by
+  funext k
+  cases h₁ : first k with
+  | none => simp [mergeEdits, h₁]
+  | some a =>
+    cases h₂ : second k with
+    | none => simp [mergeEdits, h₂]
+    | some b => simp [mergeEdits, h₁, h₂, agree k a b h₁ h₂]
+
+/-- Conflicting writes to a key are observably order-dependent. -/
+theorem conflict_order {K V : Type} (disk first second : K → Option V) (k : K) (a b : V)
+    (ha : first k = some a) (hb : second k = some b) (different : a ≠ b) :
+    mergeEdits (mergeEdits disk first) second k ≠ mergeEdits (mergeEdits disk second) first k := by
+  rw [later_edit_wins disk first second k b hb, later_edit_wins disk second first k a ha]
+  exact fun h => different (Option.some.inj h.symm)
+
+/-- No batch in a sequence edits the key, so the original on-disk value survives. -/
+theorem untouched_across_saves {K V : Type} (batches : List (K → Option V))
+    (disk : K → Option V) (k : K) (clean : ∀ batch ∈ batches, batch k = none) :
+    batches.foldl mergeEdits disk k = disk k := by
+  induction batches generalizing disk with
+  | nil => rfl
+  | cons batch rest ih =>
+    rw [List.foldl_cons, ih _ (fun b hb => clean b (List.Mem.tail batch hb))]
+    exact merge_preserves disk batch k (clean batch (List.Mem.head rest))
+
+/-- Replaying an entire warm trace has no observable effect on the transport. -/
+theorem warm_trace {R K V : Type} [DecidableEq K] (cfg : Config R K V)
+    (s : State K V) (rs : List R)
+    (warm : ∀ r ∈ rs, cfg.cacheable r = true ∧ ∃ v, s.cache (cfg.key r) = some v) :
+    runState cfg s rs = s := by
+  induction rs with
+  | nil => rfl
+  | cons r rest ih =>
+    obtain ⟨hc, v, hv⟩ := warm r (List.Mem.head rest)
+    rw [runState, hit cfg s r v hc hv]
+    exact ih (fun q hq => warm q (List.Mem.tail r hq))
+
+/-- An arbitrary sequence of moving-tag reads is never recorded. -/
+theorem passthrough_trace {R K V : Type} [DecidableEq K] (cfg : Config R K V)
+    (s : State K V) (rs : List R) (live : ∀ r ∈ rs, cfg.cacheable r = false) :
+    (runState cfg s rs).calls = s.calls + rs.length ∧ (runState cfg s rs).cache = s.cache := by
+  induction rs generalizing s with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons r rest ih =>
+    obtain ⟨_, stepCalls, stepCache⟩ := passthrough cfg s r (live r (List.Mem.head rest))
+    obtain ⟨calls, cache⟩ := ih (request cfg s r).1 (fun q hq => live q (List.Mem.tail r hq))
+    rw [runState, calls, cache, stepCalls, stepCache, List.length_cons]
+    exact ⟨by omega, rfl⟩
+
 /-! ### Non-vacuity witnesses -/
 
 /-- Upstream that answers with its own call index: every call differs. -/

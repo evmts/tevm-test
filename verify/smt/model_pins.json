@@ -8,7 +8,7 @@
 	"packages/test-node/src/internal/ethMethodToCacheKey.ts::normalizeLogTopics": "44eb73655c179a63",
 	"packages/test-node/src/internal/isCachedJsonRpcMethod.ts::isCachedJsonRpcMethod": "7c7f0456aee5e5a7",
 	"packages/test-node/src/internal/isCachedJsonRpcMethod.ts::isStaticBlockTag": "10c4bcf3c6b3ce60",
-	"packages/test-node/src/internal/normalizeBlockTag.ts::normalizeBlockTag": "a89d52579015fb4c",
+	"packages/test-node/src/internal/normalizeBlockTag.ts::normalizeBlockTag": "15a5fc97011ba26b",
 	"packages/test-node/src/internal/normalizeHex.ts::normalizeHex": "69a0dfa2990d0a5a",
 	"packages/test-node/src/internal/normalizeTx.ts::normalizeTx": "024abc5a89b85a5a",
 	"packages/test-node/src/internal/normalizeUserOperation.ts::field": "c73813b7f426e124",
