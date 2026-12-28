@@ -78,9 +78,9 @@ export const toBeRevertedWithError = async <
 	// Contract + error name case
 	if (typeof errorName !== 'string') throw new Error('You need to provide an error name as a second argument')
 	const contract = contractOrErrorIdentifier
-	const errorAbi = contract.abi.find((item): item is AbiError => item.type === 'error' && item.name === errorName)
+	const errorAbis = contract.abi.filter((item): item is AbiError => item.type === 'error' && item.name === errorName)
 
-	if (!errorAbi)
+	if (errorAbis.length === 0)
 		throw new Error(
 			`Error ${errorName} not found in contract ABI. Please make sure you've compiled the latest version before running the test.`,
 		)
@@ -99,7 +99,7 @@ export const toBeRevertedWithError = async <
 		}
 	}
 
-	const pass = isRevert && actualSelector === AbiItem.getSelector(errorAbi)
+	const pass = isRevert && errorAbis.some((item) => AbiItem.getSelector(item) === actualSelector)
 
 	return {
 		pass,

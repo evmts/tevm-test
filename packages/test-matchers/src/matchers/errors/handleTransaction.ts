@@ -72,15 +72,7 @@ const recoverMinedRevert = async (client: Client, receipt: TransactionReceipt) =
 			value: transaction.value,
 		})
 	} catch (error) {
-		if (
-			error instanceof ViemBaseError &&
-			error.walk(
-				(cause) =>
-					cause instanceof ExecutionRevertedError ||
-					cause instanceof ContractFunctionRevertedError ||
-					cause instanceof RevertError,
-			)
-		) {
+		if (error instanceof ViemBaseError && error.walk(isRevertCause)) {
 			try {
 				const parsed = parseError(error)
 				if (parsed.isRevert) return { ...parsed, error }
@@ -93,8 +85,22 @@ const recoverMinedRevert = async (client: Client, receipt: TransactionReceipt) =
 	return unknownRevert('re-running the transaction on the latest state did not revert')
 }
 
+// "execution reverted" and a bare "revert" are how nodes report an EVM revert.
+const REVERT_MESSAGE = /execution reverted|\brevert\b/i
+
+const isRevertCause = (cause: unknown): boolean =>
+	cause instanceof ExecutionRevertedError ||
+	cause instanceof ContractFunctionRevertedError ||
+	cause instanceof RevertError
+
 const parseError = (error: unknown) => {
-	const isRevert = (error instanceof BaseError || error instanceof ViemBaseError) && error.message.includes('revert')
+	// Transport errors can mention a revert too, so require more than the word itself.
+	const isRevert =
+		(error instanceof BaseError || error instanceof ViemBaseError) &&
+		error.message.includes('revert') &&
+		(REVERT_MESSAGE.test(error.message) ||
+			Boolean(error.walk?.(isRevertCause)) ||
+			extractRevertData(error) !== undefined)
 
 	// Return early if it's not a revert
 	if (!isRevert) {
@@ -137,9 +143,10 @@ const extractRevertData = (error: unknown): DecodeErrorResultReturnType | Hex | 
 
 	const isRevertError = (err: unknown): boolean => {
 		return (
-			(err instanceof ViemBaseError || err instanceof BaseError) &&
-			err.message.includes('execution reverted') &&
-			('data' in err || 'raw' in err)
+			err instanceof ContractFunctionRevertedError ||
+			((err instanceof ViemBaseError || err instanceof BaseError) &&
+				err.message.includes('execution reverted') &&
+				('data' in err || 'raw' in err))
 		)
 	}
 
@@ -154,13 +161,15 @@ const extractRevertData = (error: unknown): DecodeErrorResultReturnType | Hex | 
 	if (!revertError) return undefined
 	if (typeof revertError === 'string' && isHex(revertError)) return revertError
 
-	const revertData = ('data' in revertError && revertError.data ? revertError.data : revertError) as
-		| DecodeErrorResultReturnType
-		| { data: Hex }
-		| Hex
-	if (typeof revertData === 'string' && isHex(revertData)) return revertData
-	return ('data' in revertData ? revertData.data : revertData) ?? ('raw' in revertError ? revertError.raw : undefined)
+	const data: unknown = 'data' in revertError ? revertError.data : undefined
+	const nestedData: unknown = typeof data === 'object' && data !== null && 'data' in data ? data.data : undefined
+	const raw: unknown = 'raw' in revertError ? revertError.raw : undefined
+	// An error without usable data must not be mistaken for decoded data.
+	return [data, nestedData, raw].find(isRevertData)
 }
+
+const isRevertData = (value: unknown): value is DecodeErrorResultReturnType | Hex =>
+	isHex(value) || (typeof value === 'object' && value !== null && 'errorName' in value && 'abiItem' in value)
 
 const REVERT_STRING_SELECTOR = '0x08c379a0'
 

@@ -1,6 +1,6 @@
 import { AbiItem } from 'ox'
 import type { Abi, AbiEvent, ContractEventName, Hex } from 'viem'
-import { decodeEventLog, encodeEventTopics, getAddress, isHex } from 'viem'
+import { decodeEventLog, getAddress, isHex, toEventSelector } from 'viem'
 import type { MatcherResult } from '../../chainable/types.js'
 import type { ContainsContractAbi, ContainsTransactionLogs } from '../../common/types.js'
 import type { ToEmitState } from './types.js'
@@ -48,20 +48,18 @@ export const toEmit = async <
 	// Contract + event name case
 	if (!eventName) throw new Error('You need to provide an event name as a third argument')
 	const contract = contractOrEventIdentifier
-	const eventAbi = contract.abi.find((item): item is AbiEvent => item.type === 'event' && item.name === eventName)
+	const eventAbis = contract.abi.filter((item): item is AbiEvent => item.type === 'event' && item.name === eventName)
+	const [eventAbi] = eventAbis
 
 	if (!eventAbi)
 		throw new Error(
 			`Event ${eventName} not found in contract ABI. Please make sure you've compiled the latest version before running the test.`,
 		)
 
-	const eventTopic = encodeEventTopics({
-		abi: contract.abi,
-		eventName: eventName,
-	})[0]
+	const eventTopics = eventAbis.map((item) => toEventSelector(item))
 
 	const matchedLogs = logs.filter((log) => {
-		const topicMatches = log.topics[0] === eventTopic
+		const topicMatches = eventTopics.some((topic) => topic === log.topics[0])
 		const addressMatches = contract?.address ? getAddress(log.address) === getAddress(contract.address) : true
 		return topicMatches && addressMatches
 	})

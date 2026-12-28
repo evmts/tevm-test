@@ -1,5 +1,5 @@
 import type { AbiEventParameter, AbiParametersToPrimitiveTypes, ExtractAbiEvent } from 'abitype'
-import { type Abi, type ContractEventName, decodeEventLog } from 'viem'
+import { type Abi, type AbiEvent, type ContractEventName, decodeEventLog, toEventSelector } from 'viem'
 import { parseChainArgs } from '../../chainable/chainable.js'
 import type { ChainState, MatcherResult } from '../../chainable/types.js'
 import { deepEqual } from '../utils/deepEqual.js'
@@ -42,8 +42,15 @@ export const withEventArgs = <
 			eventName: eventName,
 		})
 
-		const decodedArgs = Object.values(decodedLog.args as unknown as Record<string, unknown>)
-		if (!decodedArgs.length) continue
+		// viem lists indexed inputs first, so restore the order in which the ABI declares them. It returns an
+		// array when an input is unnamed, and no args at all for events without inputs.
+		const eventAbi = contract.abi.find(
+			(item): item is AbiEvent => item.type === 'event' && toEventSelector(item) === log.topics[0],
+		)
+		const logArgs = decodedLog.args as unknown as Record<string, unknown> | unknown[] | undefined
+		const decodedArgs = (eventAbi?.inputs ?? []).map((input, i) =>
+			Array.isArray(logArgs) ? logArgs[i] : logArgs?.[input.name ?? ''],
+		)
 		actualArgsFromLogs.push(decodedArgs)
 
 		if (decodedArgs.length === args.length) {
