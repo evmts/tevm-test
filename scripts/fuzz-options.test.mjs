@@ -20,3 +20,14 @@ test('seeded trials retain their historical sequence', () => {
 	assert.deepEqual(draw(42), draw(42))
 	assert.notDeepEqual(draw(42), draw(43))
 })
+
+test('counts are safe integers and seeds fit the 32-bit generator', () => {
+	for (const name of ['--trials', '--snapshot-steps']) {
+		assert.throws(() => readIntFlag(name, 1, [name, '9007199254740993']), /Invalid/)
+	}
+	assert.equal(readIntFlag('--seed', 42, ['--seed', '0']), 0)
+	assert.equal(readIntFlag('--seed', 42, ['--seed', '0xffffffff']), 0xffffffff)
+	for (const seed of ['', '  ', '-1', '0.5', '4294967296', '0x100000001']) {
+		assert.throws(() => readIntFlag('--seed', 42, ['--seed', seed]), /Invalid --seed value/)
+	}
+})
