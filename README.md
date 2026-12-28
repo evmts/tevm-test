@@ -150,3 +150,15 @@ provenance once npm trusted publishing is configured for `evmts/tevm-test` and
 ## License
 
 [MIT](./LICENSE)
+
+## Tested behavior
+
+The [fuzz option tests](scripts/fuzz-options.test.mjs) check that `--seed 0x2a` means 42. Repeating `--trials 10 --trials 99` selects 10. Omitting the flag uses the default, while supplying it without a valid count raises an error.
+
+Run from the repository root.
+
+```sh
+node --test --test-concurrency=1 scripts/fuzz-options.test.mjs
+```
+
+If you change a linked test, update this guide in the same change. [How Smithers checks changes](https://github.com/smithersai/action/blob/201f5da6e2334d60b13ad220f33c391a5403cbab/docs/impact.md)
