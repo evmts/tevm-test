@@ -159,6 +159,8 @@ provenance once npm trusted publishing is configured for `evmts/tevm-test` and
 
 ## Tested behavior
 
+Use safe integers for `--trials` and `--snapshot-steps`. A count of `9007199254740993` fails validation. Seeds must be unsigned 32-bit integers. Both `--seed 0` and `--seed 0xffffffff` are valid.
+
 The [fuzz option tests](scripts/fuzz-options.test.mjs) check that `--seed 0x2a` means 42. Repeating `--trials 10 --trials 99` selects 10. Omitting the flag uses the default, while supplying it without a valid count raises an error.
 
 Run from the repository root.
