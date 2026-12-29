@@ -39,13 +39,13 @@ const ALCHEMY_HOSTS = Object.freeze({
  * import { http } from 'viem'
  *
  * const client = createTestSnapshotClient({
- *   fork: { transport: http(getAlchemyUrl('mainnet'))(), blockTag: 21_000_000n },
+ *   fork: { transport: http(getAlchemyUrl('mainnet'))({}), blockTag: 21_000_000n },
  * })
  * ```
  */
 export const getAlchemyUrl = (
 	chainId: keyof typeof ALCHEMY_HOSTS = 'optimism',
-	alchemyKey = process.env['TEVM_TEST_ALCHEMY_KEY'] ?? DEFAULT_ALCHEMY_KEY,
+	alchemyKey = process.env['TEVM_TEST_ALCHEMY_KEY'] || DEFAULT_ALCHEMY_KEY,
 ): string => {
 	if (alchemyKey === DEFAULT_ALCHEMY_KEY) {
 		console.warn(`Using default alchemy key. Please override it with the 'TEVM_TEST_ALCHEMY_KEY' environment variable or pass in an explicit key as the second arg to 'getAlchemyUrl'

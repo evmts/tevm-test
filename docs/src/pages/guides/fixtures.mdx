@@ -156,7 +156,7 @@ import type { Address } from 'viem'
 import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest'
 
 const client = createTestSnapshotClient({
-	fork: { transport: http(getAlchemyUrl('optimism'))(), blockTag: 128_000_000n },
+	fork: { transport: http(getAlchemyUrl('optimism'))({}), blockTag: 128_000_000n },
 })
 
 describe('fixture on a fork', () => {

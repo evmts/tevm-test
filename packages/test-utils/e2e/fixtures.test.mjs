@@ -7,9 +7,8 @@ import { decodeErrorResult, encodeFunctionData } from 'viem'
 // No fork is configured. The fixture package reads its transport settings on import.
 process.env.TEVM_RPC_URLS_MAINNET = 'https://mainnet.invalid'
 process.env.TEVM_RPC_URLS_OPTIMISM = 'https://optimism.invalid'
-const { AdvancedContract, BlockReader, ErrorContract, SimpleContract, TestERC20, TestERC721 } = await import(
-	'@tevm/test-utils'
-)
+const { AdvancedContract, BlockReader, ErrorContract, MUDTestSystem, SimpleContract, TestERC20, TestERC721 } =
+	await import('@tevm/test-utils')
 
 const owner = '0x0000000000000000000000000000000000000011'
 const other = '0x0000000000000000000000000000000000000022'
@@ -88,6 +87,22 @@ test('replacing a long storage string with an empty string preserves neighboring
 	const { contract, read, write } = await deploy(AdvancedContract, 73n, true, 'π'.repeat(50), owner)
 	await write(contract.write.setString(''))
 	assert.deepEqual(await read(contract.read.getAllValues()), [73n, true, '', owner])
+})
+
+test('the MUD constructor registers its table so a committed record reads back intact', async () => {
+	const { contract, read, write } = await deploy(MUDTestSystem)
+	const row = {
+		val1: 2n ** 200n - 1n,
+		val2: 3,
+		val3: 65535,
+		val4: true,
+		val5: other,
+		dyn1: 'π'.repeat(17),
+		dyn2: `0x${'ab'.repeat(33)}`,
+		dyn3: [-32768, -1, 0, 32767],
+	}
+	await write(contract.write.set(1n, 2, ...Object.values(row)))
+	assert.deepEqual(await read(contract.read.get(1n, 2)), row)
 })
 
 test('an external helper uses its own multiplier while a delegate call uses the caller slot', async () => {

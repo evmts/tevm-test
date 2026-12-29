@@ -5,6 +5,7 @@ import {
 	BlockReader,
 	ErrorContract,
 	getAlchemyUrl,
+	MUDTestSystem,
 	normalizeRpcUrl,
 	SimpleContract,
 	TestERC20,
@@ -16,7 +17,15 @@ const address = '0x0000000000000000000000000000000000000042'
 
 describe('@tevm/test-utils fixtures', () => {
 	it('ships usable ABI and bytecode for every exported contract fixture', () => {
-		for (const contract of [AdvancedContract, BlockReader, ErrorContract, SimpleContract, TestERC20, TestERC721]) {
+		for (const contract of [
+			AdvancedContract,
+			BlockReader,
+			ErrorContract,
+			MUDTestSystem,
+			SimpleContract,
+			TestERC20,
+			TestERC721,
+		]) {
 			expect(contract.humanReadableAbi.length).toBeGreaterThan(0)
 			expect(contract.bytecode).toMatch(/^0x[0-9a-f]+$/)
 			expect(contract.deployedBytecode).toMatch(/^0x[0-9a-f]+$/)

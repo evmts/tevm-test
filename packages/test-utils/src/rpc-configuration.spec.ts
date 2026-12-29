@@ -56,6 +56,15 @@ describe('Alchemy URL configuration', () => {
 		expect(vi.mocked(console.warn).mock.calls.length).toBe(1)
 	})
 
+	it('treats an empty environment key as unset', () => {
+		vi.stubEnv(key, undefined)
+		const fallback = getAlchemyUrl('base')
+		vi.stubEnv(key, '')
+		// Compare as a boolean so a failure does not print the shared key.
+		expect(getAlchemyUrl('base') === fallback).toBe(true)
+		expect(vi.mocked(console.warn).mock.calls.length).toBe(2)
+	})
+
 	it('does not warn or require environment configuration for a supplied key', () => {
 		vi.stubEnv(key, undefined)
 		getAlchemyUrl('mainnet', 'only-explicit')

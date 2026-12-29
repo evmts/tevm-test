@@ -18,7 +18,7 @@
 		"release": "changeset publish",
 		"release:version": "changeset version && pnpm install --lockfile-only",
 		"test": "pnpm -r --if-present run test",
-		"test:e2e": "pnpm --filter @tevm/test-matchers-integration test:e2e",
+		"test:e2e": "node --test packages/test-utils/e2e/fixtures.test.mjs && pnpm --filter @tevm/test-matchers-integration test:e2e",
 		"test:fuzz": "node scripts/fuzz.mjs && pnpm --filter @tevm/test-matchers exec vitest run src/matchers/utils/utils.fuzz.spec.ts && pnpm --filter @tevm/test-node exec vitest run src/internal/cacheKey.fuzz.spec.ts",
 		"test:fuzz:differential": "node scripts/fuzz-differential.mjs",
 		"verify": "pnpm verify:safety && pnpm verify:smt && pnpm verify:lean",
