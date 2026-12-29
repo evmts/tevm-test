@@ -17,6 +17,13 @@ const anyBytes = fc.uint8Array({ minLength: 0, maxLength: 64 })
 const nonHexString = fc.string().filter((s) => !/^0x[0-9a-fA-F]*$/.test(s))
 const randomCase = (hex: string, flips: boolean[]) =>
 	`0x${[...hex.slice(2)].map((c, i) => (flips[i % flips.length] ? c.toUpperCase() : c.toLowerCase())).join('')}`
+// Independent random pairs are almost never close, so near-misses change exactly one digit.
+const changeDigit = (hex: string, position: number, offset: number) => {
+	const i = 2 + (position % (hex.length - 2))
+	const digit = (Number.parseInt(hex.charAt(i), 16) + offset) % 16
+	return `${hex.slice(0, i)}${digit.toString(16)}${hex.slice(i + 1)}`
+}
+const digitOffset = fc.integer({ min: 1, max: 15 })
 
 describe('toBeAddress (property)', () => {
 	it('accepts every checksummed 20-byte address', async () => {
@@ -76,6 +83,44 @@ describe('toEqualAddress (property)', () => {
 				const hb = bytesToHex(b)
 				const same = ha === hb
 				return toEqualAddress(ha, hb).pass === same && toEqualAddress(hb, ha).pass === same
+			}),
+			runs,
+		)
+	})
+})
+
+describe('near-misses (property)', () => {
+	it('toEqualAddress rejects an address that differs in one digit', async () => {
+		await fc.assert(
+			fc.property(bytes20, fc.nat(), digitOffset, (b, position, offset) => {
+				const hex = bytesToHex(b)
+				return !toEqualAddress(hex, changeDigit(hex, position, offset)).pass
+			}),
+			runs,
+		)
+	})
+
+	it('toEqualHex rejects hex that differs in one digit, exact or normalized', async () => {
+		await fc.assert(
+			fc.property(
+				fc.uint8Array({ minLength: 1, maxLength: 64 }),
+				fc.nat(),
+				digitOffset,
+				fc.boolean(),
+				(b, position, offset, exact) => {
+					const hex = bytesToHex(b)
+					return !toEqualHex(hex, changeDigit(hex, position, offset), { exact }).pass
+				},
+			),
+			runs,
+		)
+	})
+
+	it('deepEqual rejects an array that differs in one element', async () => {
+		await fc.assert(
+			fc.property(fc.array(fc.jsonValue(), { minLength: 1 }), fc.nat(), (values, position) => {
+				const changed = values.with(position % values.length, 1n as never)
+				return !deepEqual(values, changed) && !deepEqual({ values }, { values: changed })
 			}),
 			runs,
 		)

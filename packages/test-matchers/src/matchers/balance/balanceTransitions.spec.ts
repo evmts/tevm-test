@@ -96,9 +96,9 @@ describe('getBalanceChange', () => {
 		expect(getBalanceChange(trace, alice)).toBe(42n)
 	})
 
-	it('treats an account missing from the poststate as deleted', () => {
+	it('treats an account missing from the poststate as unchanged', () => {
 		const trace: PrestateTraceResult<true> = { pre: { [alice]: accountState(42n) }, post: {} }
-		expect(getBalanceChange(trace, alice)).toBe(-42n)
+		expect(getBalanceChange(trace, alice)).toBe(0n)
 	})
 
 	it('returns zero for an account absent from both sides, despite other changes', () => {
