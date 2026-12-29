@@ -33,6 +33,23 @@ describe('replaying recorded responses from disk', () => {
 		fs.rmSync(path.join(__dirname, '__rpc_snapshots__', `${path.basename(__filename)}.snap.json`), { force: true })
 	})
 
+	it('replays hash-addressed logs without mixing blocks or filters', async () => {
+		const logs = (blockHash: string, filter = {}) => ({ method: 'eth_getLogs', params: [{ blockHash, ...filter }] })
+		const hash = `0x${'ab'.repeat(32)}`
+		const upstream = vi.fn(async () => ['second'])
+		upstream.mockResolvedValueOnce(['first'])
+		const recording = startRun(upstream)
+		expect(await recording.request(logs(hash) as never)).toEqual(['first'])
+		expect(await recording.request(logs(`0x${'cd'.repeat(32)}`) as never)).toEqual(['second'])
+
+		const offline = vi.fn(async () => Promise.reject(new Error('offline')))
+		const replay = startRun(offline)
+		expect(await replay.request(logs(`0x${'AB'.repeat(32)}`) as never)).toEqual(['first'])
+		expect(offline).not.toHaveBeenCalled()
+		await expect(replay.request(logs(hash, { topics: ['0xab'] }) as never)).rejects.toThrow('offline')
+		await expect(replay.request(logs(hash, { fromBlock: '0x1', toBlock: '0x2' }) as never)).rejects.toThrow('offline')
+	})
+
 	it('keeps access-list overrides separate on disk and ignores ambiguous legacy keys', async () => {
 		const to = '0x0000000000000000000000000000000000000001'
 		const request = (...extra: unknown[]) => ({

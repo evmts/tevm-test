@@ -26,6 +26,8 @@ import { normalizeHex } from './normalizeHex.js'
 export const normalizeTx = (
 	tx: ExactPartial<RpcTransactionRequest> & { chainId?: Hex | undefined; input?: Hex | undefined },
 ) => [
+	// An explicitly empty access list can still select an access-list transaction.
+	...(tx.accessList?.length === 0 ? [['accessList', []]] : []),
 	...(tx.accessList?.map(({ address, storageKeys }) => [
 		'accessList',
 		normalizeHex(address),

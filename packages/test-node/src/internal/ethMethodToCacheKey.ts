@@ -48,10 +48,13 @@ const paramSelectors: {
 	eth_getLogs: (req) => {
 		const address = normalizeLogAddress(req.params[0].address as Hex | Hex[] | undefined)
 		const topics = normalizeLogTopics(req.params[0].topics as unknown[] | undefined)
-		const params = [
-			normalizeBlockTag(req.params[0].fromBlock as BlockTag | Hex | undefined),
-			normalizeBlockTag(req.params[0].toBlock as BlockTag | Hex | undefined),
-		]
+		const { blockHash } = req.params[0]
+		const params = blockHash
+			? ['blockHash', normalizeHex(blockHash)]
+			: [
+					normalizeBlockTag(req.params[0].fromBlock as BlockTag | Hex | undefined),
+					normalizeBlockTag(req.params[0].toBlock as BlockTag | Hex | undefined),
+				]
 		return address === undefined && topics === undefined ? params : [...params, address, topics]
 	},
 	eth_getProof: (req) => [

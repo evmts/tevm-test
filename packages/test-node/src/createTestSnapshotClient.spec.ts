@@ -2,8 +2,9 @@ import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { mainnet } from '@tevm/common'
 import { numberToHex } from 'viem'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTestSnapshotClient } from './createTestSnapshotClient.js'
+import { SnapshotManager } from './snapshot/SnapshotManager.js'
 import { BLOCK_NUMBER } from './test/constants.js'
 import { createMockForkTransport } from './test/mockTransport.js'
 import { assertMethodCached, assertMethodNotCached } from './test/snapshot-utils.js'
@@ -11,6 +12,50 @@ import { assertMethodCached, assertMethodNotCached } from './test/snapshot-utils
 describe('createTestSnapshotClient', () => {
 	afterEach(async () => {
 		await rm(path.join(__dirname, '__rpc_snapshots__', `${path.basename(__filename)}.snap.json`), { force: true })
+	})
+
+	it('closes the server even if the onStop save fails', async () => {
+		const client = createTestSnapshotClient({
+			fork: { transport: createMockForkTransport() },
+			test: { autosave: 'onStop' },
+		})
+		await client.tevmReady()
+		await client.server.start()
+		const close = vi.spyOn(client.server.http, 'close')
+		const save = vi.spyOn(SnapshotManager.prototype, 'save').mockRejectedValueOnce(new Error('save failed'))
+		try {
+			await expect(client.server.stop()).rejects.toThrow('save failed')
+			expect(close).toHaveBeenCalledOnce()
+		} finally {
+			save.mockRestore()
+			close.mockRestore()
+		}
+	})
+
+	it('includes entries recorded while the server drains requests', async () => {
+		const client = createTestSnapshotClient({
+			fork: { transport: createMockForkTransport() },
+			test: { autosave: 'onStop' },
+		})
+		await client.tevmReady()
+		await client.server.start()
+		const close = vi.spyOn(client.server.http, 'close').mockImplementationOnce((callback) => {
+			const request = client.transport.tevm.forkTransport!.request({
+				method: 'eth_getBlockByNumber',
+				params: ['0x123456', false],
+			})
+			void request.then(
+				() => callback?.(),
+				(err) => callback?.(err),
+			)
+			return client.server.http
+		})
+		try {
+			await client.server.stop()
+			assertMethodCached('eth_getBlockByNumber', (params) => params[0] === '0x123456')
+		} finally {
+			close.mockRestore()
+		}
 	})
 
 	it('should throw error if fork transport is not provided', () => {
@@ -110,8 +155,9 @@ describe('createTestSnapshotClient', () => {
 		assertMethodNotCached('eth_blockNumber')
 	})
 
-	it('should save snapshots on stop', async () => {
+	it('saves on stop even if the HTTP server was never started', async () => {
 		const client = createTestSnapshotClient({
+			test: { autosave: 'onStop' },
 			fork: {
 				transport: createMockForkTransport(),
 			},

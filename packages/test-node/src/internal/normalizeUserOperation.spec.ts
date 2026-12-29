@@ -92,7 +92,7 @@ describe('normalizeUserOperation', () => {
 				'authorization.nonce': '0x5',
 				'authorization.r': '0xaa',
 				'authorization.s': '0xbb',
-				'authorization.v': 27n,
+				'authorization.v': '0x1b',
 				'authorization.yParity': '0x1',
 			}),
 			...commonFields,

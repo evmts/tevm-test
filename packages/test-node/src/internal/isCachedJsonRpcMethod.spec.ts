@@ -8,6 +8,18 @@ type Request<TMethod extends EIP1474Methods[number]['Method']> = Extract<
 >
 
 describe('isCachedJsonRpcMethod', () => {
+	it('only caches valid block hashes without a conflicting range', () => {
+		const hash = `0x${'ab'.repeat(32)}`
+		const cached = (filter: object) =>
+			isCachedJsonRpcMethod({ method: 'eth_getLogs', params: [filter] } as Request<'eth_getLogs'>)
+
+		expect(cached({ blockHash: hash })).toBe(true)
+		expect(cached({ blockHash: hash, fromBlock: '0x1' })).toBe(false)
+		expect(cached({ blockHash: hash, toBlock: '0x1' })).toBe(false)
+		expect(cached({ blockHash: '0xab' })).toBe(false)
+		expect(cached({ blockHash: `0x${'zz'.repeat(32)}` })).toBe(false)
+	})
+
 	// Always cached methods (no parameters affect caching)
 	it('should always cache eth_chainId', () => {
 		const request = { method: 'eth_chainId' } as const satisfies Request<'eth_chainId'>

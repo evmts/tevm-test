@@ -1,4 +1,4 @@
-import { type Hex, type RpcUserOperation } from 'viem'
+import { type Hex, numberToHex, type RpcUserOperation } from 'viem'
 import { normalizeHex } from './normalizeHex.js'
 
 /**
@@ -44,7 +44,10 @@ export const normalizeUserOperation = (userOp: RpcUserOperation) => [
 				...field('authorization.nonce', userOp.authorization.nonce),
 				...field('authorization.r', userOp.authorization.r),
 				...field('authorization.s', userOp.authorization.s),
-				...(userOp.authorization.v ? ['authorization.v', userOp.authorization.v] : []),
+				...field(
+					'authorization.v',
+					typeof userOp.authorization.v === 'bigint' ? numberToHex(userOp.authorization.v) : userOp.authorization.v,
+				),
 				...field('authorization.yParity', userOp.authorization.yParity),
 			]
 		: []),

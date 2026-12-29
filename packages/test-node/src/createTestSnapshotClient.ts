@@ -86,19 +86,22 @@ export const createTestSnapshotClient = <
 				})
 			},
 			stop: async () => {
-				if (autosave === 'onStop') await snapshotManager.save()
-				if (!serverStarted) return
-
-				await new Promise<void>((resolve, reject) => {
-					server.close((err) => {
-						if (err) {
-							reject(err)
-						} else {
-							serverStarted = false
-							resolve()
-						}
+				// Let active HTTP requests finish recording before saving. A write error must not keep the port open.
+				try {
+					if (!serverStarted) return
+					await new Promise<void>((resolve, reject) => {
+						server.close((err) => {
+							if (err) {
+								reject(err)
+							} else {
+								serverStarted = false
+								resolve()
+							}
+						})
 					})
-				})
+				} finally {
+					if (autosave === 'onStop') await snapshotManager.save()
+				}
 			},
 		},
 		saveSnapshots: async (): Promise<void> => {

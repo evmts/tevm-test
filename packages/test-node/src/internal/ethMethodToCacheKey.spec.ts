@@ -9,6 +9,31 @@ type Request<TMethod extends EIP1474Methods[number]['Method']> = Extract<
 
 describe('ethMethodToCacheKey', () => {
 	// Methods with no parameters
+	it('keeps an explicit empty access list distinct from legacy signing parameters', () => {
+		const key = ethMethodToCacheKey('eth_signTransaction')
+		const request = (fields: object) =>
+			({
+				jsonrpc: '2.0',
+				method: 'eth_signTransaction',
+				params: [{ nonce: '0x1', gas: '0x5208', gasPrice: '0x1', ...fields }],
+			}) as Request<'eth_signTransaction'>
+
+		expect(key(request({ accessList: [] }))).not.toBe(key(request({})))
+	})
+
+	it('serializes authorization v as a quantity, including zero', () => {
+		const key = ethMethodToCacheKey('eth_estimateUserOperationGas')
+		const request = (authorization: object) =>
+			({
+				jsonrpc: '2.0',
+				method: 'eth_estimateUserOperationGas',
+				params: [{ authorization }, '0x0000000000000000000000000000000000000001'],
+			}) as unknown as Request<'eth_estimateUserOperationGas'>
+
+		expect(key(request({ v: 27n }))).toBe(key(request({ v: '0x1b' })))
+		expect(key(request({ v: 0n }))).not.toBe(key(request({})))
+	})
+
 	it('should generate cache key for eth_chainId', () => {
 		const request = {
 			jsonrpc: '2.0' as const,

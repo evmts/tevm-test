@@ -100,6 +100,14 @@ export const isCachedJsonRpcMethod = ({ method, params }: EIP1193Parameters<EIP1
 		case 'eth_getFilterLogs':
 			return false
 		case 'eth_getLogs':
+			if (params[0].blockHash !== undefined) {
+				return (
+					params[0].fromBlock === undefined &&
+					params[0].toBlock === undefined &&
+					isHex(params[0].blockHash, { strict: true }) &&
+					params[0].blockHash.length === 66
+				)
+			}
 			return (
 				isStaticBlockTag(params[0].fromBlock as BlockTag | Hex | undefined) &&
 				isStaticBlockTag(params[0].toBlock as BlockTag | Hex | undefined)
