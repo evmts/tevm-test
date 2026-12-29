@@ -44,9 +44,9 @@ export const client: TestSnapshotClient = createTestSnapshotClient({
 		blockTag: BigInt(BLOCK_NUMBER) + 1n,
 	},
 	common: chain,
-	// Property suites own their temporary files. Keep the shared mock fork in memory
-	// there, while the method suites still exercise automatic recording.
-	test: { autosave: expect.getState().testPath?.endsWith('.fuzz.spec.ts') ? 'onSave' : 'onRequest' },
+	// Only method tests record this shared mock fork. Other suites use
+	// their own clients and should leave no unrelated RPC files behind.
+	test: { autosave: /[/\\]test[/\\]methods[/\\]/.test(expect.getState().testPath ?? '') ? 'onRequest' : 'onSave' },
 })
 
 beforeAll(async () => {

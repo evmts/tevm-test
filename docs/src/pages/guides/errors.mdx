@@ -132,6 +132,21 @@ await expect(tx).toBeRevertedWithError(client, '0xf052b721')
 With the contract form, `withErrorArgs` is inferred from `ExtractAbiError<TAbi, TErrorName>`, so
 argument count and types are checked at compile time.
 
+## Custom error selectors
+
+A selector is four bytes. Hexadecimal digits can use either case. To check
+argument values, supply a contract and an error name. The parameter names in
+that contract's ABI determine which keys to use with `.withErrorNamedArgs()`.
+
+## Transaction errors
+
+The matcher needs evidence of an execution revert. An invalid nonce or
+a gas limit below the transaction minimum can prevent execution. Both
+the positive assertion and its negation throw in that case. Inspect the
+assertion error's `cause` to see the original failure. A mined receipt
+with status `reverted` remains a revert even if a later replay fails to
+recover the reason.
+
 ## Revert strings must match exactly
 
 `toBeRevertedWithString` compares the decoded `Error(string)` payload for equality — it is not a

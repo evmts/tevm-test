@@ -2,7 +2,6 @@
 "@tevm/test-matchers": patch
 ---
 
-Fix wrong results in two matchers.
+Report a zero balance change for an account touched by a transaction when its ETH balance stays the same. Previously, `toChangeBalance` and `toChangeBalances` could report a loss of the entire balance.
 
-- `toChangeBalance` and `toChangeBalances` report `0` for an account that the transaction touched without changing its ETH balance. They reported a loss of the whole balance.
-- `withEventArgs` compares arguments in ABI order when an indexed parameter follows an unindexed one, and accepts events without parameters.
+Match event arguments in declaration order even when two events share a selector but index different arguments, as with ERC-20 and ERC-721 transfers.

@@ -6,6 +6,7 @@ import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
 import type { Address } from 'viem'
 import { parseEther } from 'viem'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
+import { minedReceipt } from './minedReceipt.js'
 
 const sender = PREFUNDED_ACCOUNTS[1]
 const recipient = PREFUNDED_ACCOUNTS[2]
@@ -29,8 +30,7 @@ describe('toChangeBalance', () => {
 	})
 
 	describe('with a transaction that changes balance', () => {
-		// TODO: re-enable when tracing via an EIP-1193 fork client no longer requires replaying a receipt block.
-		it.skip('should work with an eip1193 client', async () => {
+		it('should trace a transfer from a memory client', async () => {
 			const client = createMemoryClient()
 			const res = await client.tevmCall({
 				from: sender.address,
@@ -92,7 +92,7 @@ describe('toChangeBalance', () => {
 					to: recipient.address,
 					value: amount,
 					addToBlockchain: true,
-				}).then((res) => (res.txHash ? ({ transactionHash: res.txHash } as any) : undefined)),
+				}).then(({ txHash }) => minedReceipt(node, txHash)),
 			).toChangeBalance(node, sender, -(amount + gasCost))
 		})
 
@@ -126,8 +126,7 @@ describe('toChangeBalance', () => {
 				value: amount,
 				addToBlockchain: true,
 			})
-			if (!txHash) throw new Error('txHash is undefined')
-			const txReceipt = { transactionHash: txHash } as any
+			const txReceipt = await minedReceipt(node, txHash)
 
 			await expect(txReceipt).toChangeBalance(node, sender, -(amount + gasCost))
 			await expect(txReceipt).toChangeBalance(node, recipient, amount)

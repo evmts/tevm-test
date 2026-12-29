@@ -1,6 +1,7 @@
-import { createTevmNode, type TevmNode } from '@tevm/node'
+import type { TevmNode } from '@tevm/node'
 import { type Client, type Hex, isHex } from 'viem'
 import { waitForTransactionReceipt } from 'viem/actions'
+import { resolveNode } from './resolveNode.js'
 import type { ContainsTransactionAny } from './types.js'
 
 /**
@@ -23,8 +24,6 @@ export const handleTransaction = async (
 ): Promise<HandleTransactionResult> => {
 	const res = tx instanceof Promise ? await tx : tx
 
-	const node = 'request' in client ? createTevmNode({ fork: { transport: client } }) : client
-
 	const txHash =
 		// If it's a transaction receipt
 		typeof res === 'object' && 'transactionHash' in res
@@ -43,10 +42,10 @@ export const handleTransaction = async (
 		)
 	}
 
-	// If a client was passed, we assume the tx will get mined consumer side, so we just need to wait for it
-	if ('request' in client) {
+	// A decorated node may expose request without being a viem client.
+	if ('transport' in client && 'request' in client) {
 		await waitForTransactionReceipt(client, { hash: txHash })
 	}
 
-	return { node, txHash }
+	return { node: resolveNode(client), txHash }
 }

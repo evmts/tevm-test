@@ -1,6 +1,6 @@
 import { createMemoryClient } from '@tevm/memory-client'
-import { loadFixture } from '@tevm/test-node'
-import { SimpleContract } from '@tevm/test-utils'
+import { loadFixture } from '../../../test-node/src/index.js'
+import { SimpleContract } from '../../../test-utils/src/index.js'
 import { assert, describe, expect, it } from 'vitest'
 
 const client = createMemoryClient()

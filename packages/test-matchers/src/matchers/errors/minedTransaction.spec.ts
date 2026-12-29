@@ -1,4 +1,6 @@
 import {
+	BaseError,
+	ContractFunctionRevertedError,
 	createClient,
 	custom,
 	encodeAbiParameters,
@@ -8,7 +10,7 @@ import {
 	pad,
 	parseAbi,
 } from 'viem'
-import { getTransactionReceipt } from 'viem/actions'
+import { getTransactionReceipt, writeContract } from 'viem/actions'
 import { describe, expect, it } from 'vitest'
 
 const abi = parseAbi(['error InsufficientBalance(uint256 available, uint256 required)', 'error Unauthorized()'])
@@ -95,7 +97,143 @@ const rejection = async (assertion: PromiseLike<unknown>): Promise<Error> => {
 	throw new Error('Expected the assertion to reject')
 }
 
+const sendToProvider = (error: Error) => {
+	const client = createClient({
+		transport: custom(
+			{
+				request: async () => {
+					throw error
+				},
+			},
+			{ retryCount: 0 },
+		),
+	})
+	const tx = writeContract(client, {
+		account: from,
+		address: to,
+		abi: parseAbi(['function doIt()']),
+		functionName: 'doIt',
+		chain: null,
+	})
+	return { tx, client }
+}
+
+it.each([errorString('fabricated'), '0x'] as const)(
+	'rejects a viem-wrapped gateway failure with data %s',
+	async (data) => {
+		const { tx, client } = sendToProvider(Object.assign(gatewayError(), { data }))
+		const cause: unknown = await tx.catch((error: unknown) => error)
+		expect(cause).toMatchObject({
+			name: 'ContractFunctionExecutionError',
+			cause: { name: 'ContractFunctionRevertedError' },
+		})
+		for (const assertion of [
+			() => expect(tx).toBeReverted(client),
+			() => expect(tx).not.toBeReverted(client),
+			() => expect(tx).toBeRevertedWithString(client, 'fabricated'),
+			() => expect(tx).not.toBeRevertedWithString(client, 'fabricated'),
+		]) {
+			const failure = await rejection(assertion())
+			expect(failure.message).toContain('a different error was thrown')
+			expect(failure.cause).toBe(cause)
+		}
+	},
+)
+
+it.each([-32000, -32603, 3])('keeps the reason of an execution revert with RPC code %i', async (code) => {
+	const { tx, client } = sendToProvider(
+		Object.assign(new Error('execution reverted'), { code, data: errorString('paused') }),
+	)
+	await expect(tx).toBeRevertedWithString(client, 'paused')
+	await expect(tx).not.toBeRevertedWithString(client, 'other')
+})
+
+it('decodes a mixed case string selector as the same bytes', async () => {
+	const client = createNodeClient(errorString('paused').replace('c379a', 'C379A') as Hex)
+	await expect(reverted).toBeRevertedWithString(client, 'paused')
+})
+
+it('matches the same four selector bytes across casing, signatures and argument chains', async () => {
+	const data = encodeErrorResult({ abi, errorName: 'InsufficientBalance', args: [5n, 9n] })
+	const upper = `0x${data.slice(2).toUpperCase()}` as const
+	const client = createNodeClient(upper)
+	await expect(reverted).toBeRevertedWithError(client, { abi }, 'InsufficientBalance').withErrorArgs(5n, 9n)
+	await expect(reverted)
+		.toBeRevertedWithError(client, { abi }, 'InsufficientBalance')
+		.withErrorNamedArgs({ required: 9n })
+	await expect(reverted).toBeRevertedWithError(client, 'InsufficientBalance(uint256,uint256)')
+	await expect(reverted).toBeRevertedWithError(createNodeClient(data), upper.slice(0, 10))
+	const tx = Promise.reject(new ContractFunctionRevertedError({ abi, functionName: 'doIt', data }))
+	await expect(tx).toBeRevertedWithError(client, upper.slice(0, 10))
+	const alternate = parseAbi(['error InsufficientBalance(uint256 available, uint256 requested)'])
+	await expect(tx)
+		.toBeRevertedWithError(client, { abi: alternate }, 'InsufficientBalance')
+		.withErrorNamedArgs({ requested: 9n })
+})
+
+it('requires all four selector bytes', async () => {
+	for (const data of ['0x', '0xab', '0xabcdef', '0x1234567'] as const) {
+		await expect(reverted).not.toBeRevertedWithError(createNodeClient(data), data)
+	}
+})
+
+it('distinguishes an unknown selector from a provider failure carrying that selector', async () => {
+	const data = encodeErrorResult({ abi, errorName: 'Unauthorized' })
+	const client = createNodeClient(data)
+	const direct = new ContractFunctionRevertedError({ abi: [], functionName: 'doIt', data })
+	await expect(Promise.reject(direct)).toBeRevertedWithError(client, { abi }, 'Unauthorized')
+	const { tx, client: provider } = sendToProvider(Object.assign(gatewayError(), { data }))
+	await expect(expect(tx).toBeReverted(provider)).rejects.toThrow('a different error was thrown')
+	await expect(expect(tx).not.toBeReverted(provider)).rejects.toThrow('a different error was thrown')
+})
+
+it('can report custom errors containing arrays of large integers', async () => {
+	const client = createNodeClient('0x')
+	const many = parseAbi(['error Many(uint256[] amounts)'])
+	const data = encodeErrorResult({ abi: many, errorName: 'Many', args: [[1n, 9007199254740993n]] })
+	const tx = Promise.reject(new ContractFunctionRevertedError({ abi: many, functionName: 'doIt', data }))
+	await expect(tx).toBeRevertedWithError(client, { abi: many }, 'Many')
+	const failure = await rejection(expect(tx).not.toBeReverted(client))
+	expect(failure.message).toContain('Many(uint256[])')
+	expect(failure.message).toContain('["1","9007199254740993"]')
+})
+
+it('preserves a direct provider rejection even if it mentions a revert and carries ABI data', async () => {
+	const client = createNodeClient(errorString('paused'))
+	const cause = new BaseError('gateway reverted the connection', { cause: gatewayError() })
+	const tx = Promise.reject(cause)
+	for (const assertion of [
+		() => expect(tx).toBeReverted(client),
+		() => expect(tx).not.toBeReverted(client),
+		() => expect(tx).toBeRevertedWithString(client, 'fabricated'),
+		() => expect(tx).not.toBeRevertedWithString(client, 'fabricated'),
+		() => expect(tx).toBeRevertedWithError(client, '0x08c379a0'),
+		() => expect(tx).not.toBeRevertedWithError(client, '0x08c379a0'),
+	]) {
+		const failure = await rejection(assertion())
+		expect(failure.message).toContain('a different error was thrown')
+		expect(failure.cause).toBe(cause)
+	}
+})
+
+it('keeps a direct execution revert with a truncated string payload', async () => {
+	const client = createNodeClient('0x')
+	const cause = Object.assign(new Error('call failed'), { code: 3, data: '0x08c379a0ff' })
+	const tx = Promise.reject(new BaseError('rejected', { cause }))
+	await expect(tx).toBeReverted(client)
+	await expect(tx).not.toBeRevertedWithString(client, '')
+	const error = await rejection(expect(tx).not.toBeReverted(client))
+	expect(error.message).toContain('without reason')
+})
+
 describe('revert matchers with an already mined transaction', () => {
+	it('decodes quotes and newlines exactly', async () => {
+		const reason = 'A "quoted" error\nwith a second line'
+		const client = createNodeClient(errorString(reason))
+		await expect(reverted).toBeRevertedWithString(client, reason)
+		await expect(reverted).not.toBeRevertedWithString(client, reason.replace('\n', ' '))
+	})
+
 	it('reports a mined revert from its hash or its receipt', async () => {
 		const client = createNodeClient(errorString('paused'))
 

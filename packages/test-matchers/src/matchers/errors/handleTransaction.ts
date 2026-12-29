@@ -1,6 +1,7 @@
 import { BaseError, RevertError } from '@tevm/errors'
 import type { AbiError } from 'abitype'
 import {
+	AbiErrorSignatureNotFoundError,
 	type Client,
 	ContractFunctionRevertedError,
 	type DecodeErrorResultReturnType,
@@ -72,15 +73,7 @@ const recoverMinedRevert = async (client: Client, receipt: TransactionReceipt) =
 			value: transaction.value,
 		})
 	} catch (error) {
-		if (
-			error instanceof ViemBaseError &&
-			error.walk(
-				(cause) =>
-					cause instanceof ExecutionRevertedError ||
-					cause instanceof ContractFunctionRevertedError ||
-					cause instanceof RevertError,
-			)
-		) {
+		if (error instanceof ViemBaseError && error.walk(isRevertCause)) {
 			try {
 				const parsed = parseError(error)
 				if (parsed.isRevert) return { ...parsed, error }
@@ -93,73 +86,51 @@ const recoverMinedRevert = async (client: Client, receipt: TransactionReceipt) =
 	return unknownRevert('re-running the transaction on the latest state did not revert')
 }
 
+const isRevertCause = (cause: unknown): boolean =>
+	cause instanceof ExecutionRevertedError ||
+	cause instanceof ContractFunctionRevertedError ||
+	cause instanceof RevertError
+
+// viem can wrap any internal RPC error (-32603) in a ContractFunctionRevertedError,
+// even when execution never began. The wrapper can supply a decoded reason, but
+// if it has a cause, that chain must independently establish the revert.
 const parseError = (error: unknown) => {
-	const isRevert = (error instanceof BaseError || error instanceof ViemBaseError) && error.message.includes('revert')
-
-	// Return early if it's not a revert
-	if (!isRevert) {
-		return {
-			isRevert: false,
-			isError: true,
-			revertReason: undefined,
-		}
-	}
-
+	const seen = new Set<unknown>()
+	let isRevert = false
 	let decodedRevertData: DecodeErrorResultReturnType | undefined
 	let rawRevertData: Hex | undefined
-
-	// Get the decoded data directly if it's available
-	const revertData = extractRevertData(error)
-	if (isHex(revertData)) {
-		rawRevertData = revertData
-	} else {
-		decodedRevertData = revertData
+	let cause = error
+	while (cause !== null && typeof cause === 'object' && !seen.has(cause)) {
+		seen.add(cause)
+		if (cause instanceof ContractFunctionRevertedError) {
+			// A direct revert can carry a viem decode error when the ABI
+			// omits the selector. A wrapped RPC failure still has a cause.
+			if (!cause.cause || (cause.cause instanceof AbiErrorSignatureNotFoundError && !cause.cause.cause)) isRevert = true
+			const decoded = cause.data
+			if (
+				typeof decoded?.errorName === 'string' &&
+				decoded.abiItem?.type === 'error' &&
+				Array.isArray(decoded.abiItem.inputs)
+			) {
+				decodedRevertData ??= decoded
+			}
+		}
+		if (cause instanceof RevertError || cause instanceof ExecutionRevertedError) isRevert = true
+		// Some clients expose execution revert code 3 as a plain nested RPC error.
+		if ('code' in cause && cause.code === 3 && (error instanceof ViemBaseError || error instanceof BaseError))
+			isRevert = true
+		if (isRevert || cause instanceof ContractFunctionRevertedError) {
+			const data = 'data' in cause ? cause.data : undefined
+			const nested = data && typeof data === 'object' && 'data' in data ? data.data : data
+			const raw = 'raw' in cause ? cause.raw : undefined
+			rawRevertData ??= isHex(nested) ? nested : isHex(raw) ? raw : undefined
+		}
+		cause = 'cause' in cause ? cause.cause : undefined
 	}
+	if (!isRevert) return { isRevert: false, isError: true, revertReason: undefined }
 
 	const { revertString, revertReason } = extractRevertStringAndReason(rawRevertData, decodedRevertData)
-
-	return {
-		isRevert: true,
-		isError: false,
-		rawRevertData,
-		decodedRevertData,
-		revertString,
-		revertReason,
-	}
-}
-
-// End goal here is to extract either:
-// - ContractFunctionRevertedError (.data): decoded data, e.g. from viem `writeContract` or tevm `contractHandler`
-// - RevertError (.raw): raw data from tevm after we failed to decode it in `contractHandler`
-// - Error (.data.data): raw data from tevm `callProcedure` that wasn't decoded (could be from viem `sendTransaction` or `estimateGas` as well)
-const extractRevertData = (error: unknown): DecodeErrorResultReturnType | Hex | undefined => {
-	if (!error) return undefined
-
-	const isRevertError = (err: unknown): boolean => {
-		return (
-			(err instanceof ViemBaseError || err instanceof BaseError) &&
-			err.message.includes('execution reverted') &&
-			('data' in err || 'raw' in err)
-		)
-	}
-
-	const revertError = (
-		isRevertError(error)
-			? error
-			: error instanceof ViemBaseError || error instanceof BaseError
-				? error.walk?.(isRevertError) || error.walk?.()
-				: {}
-	) as ContractFunctionRevertedError | RevertError | { data: { data: Hex } } | Hex | undefined
-
-	if (!revertError) return undefined
-	if (typeof revertError === 'string' && isHex(revertError)) return revertError
-
-	const revertData = ('data' in revertError && revertError.data ? revertError.data : revertError) as
-		| DecodeErrorResultReturnType
-		| { data: Hex }
-		| Hex
-	if (typeof revertData === 'string' && isHex(revertData)) return revertData
-	return ('data' in revertData ? revertData.data : revertData) ?? ('raw' in revertError ? revertError.raw : undefined)
+	return { isRevert: true, isError: false, rawRevertData, decodedRevertData, revertString, revertReason }
 }
 
 const REVERT_STRING_SELECTOR = '0x08c379a0'
@@ -176,9 +147,14 @@ const extractRevertStringAndReason = (rawData?: Hex, decodedData?: DecodeErrorRe
 
 const decodeRevertString = (rawData?: Hex, decodedData?: DecodeErrorResultReturnType) => {
 	if (decodedData && decodedData.errorName === 'Error') return decodedData.args?.[0] as string
-	if (rawData && rawData !== '0x' && rawData.startsWith(REVERT_STRING_SELECTOR)) {
+	if (rawData && rawData !== '0x' && rawData.slice(0, 10).toLowerCase() === REVERT_STRING_SELECTOR) {
 		const rawDataString = `0x${rawData.slice(REVERT_STRING_SELECTOR.length)}` as Hex
-		return decodeAbiParameters([{ type: 'string' }], rawDataString)[0]
+		try {
+			return decodeAbiParameters([{ type: 'string' }], rawDataString)[0]
+		} catch {
+			// A truncated Error(string) proves no particular string, even an empty one.
+			return undefined
+		}
 	}
 
 	return undefined
@@ -186,19 +162,24 @@ const decodeRevertString = (rawData?: Hex, decodedData?: DecodeErrorResultReturn
 
 const formatNonStringRevertReason = (rawData?: Hex, decodedData?: DecodeErrorResultReturnType) => {
 	if (decodedData) {
-		// if (decodedData.errorName === 'Error') return `revert: ${decodedData.args?.[0]}`
 		const prefix = `custom error: ${decodedData.errorName}`
 		const argTypes = (decodedData.abiItem as AbiError).inputs.map((i) => i.type).join(', ')
 		if (!decodedData.args) return `${prefix}(${argTypes})`
 
 		const argValues = Array.isArray(decodedData.args)
-			? decodedData.args.map((v) => (typeof v === 'bigint' ? v.toString() : JSON.stringify(v))).join(', ')
+			? decodedData.args
+					.map((v) =>
+						typeof v === 'bigint'
+							? v.toString()
+							: JSON.stringify(v, (_, value) => (typeof value === 'bigint' ? value.toString() : value)),
+					)
+					.join(', ')
 			: String(decodedData.args)
 		return `${prefix}(${argTypes})\n${Array.from({ length: prefix.length })
 			.map(() => ' ')
 			.join('')}(${argValues})`
 	}
 
-	if (!rawData || rawData === '0x') return undefined
+	if (!rawData || rawData === '0x' || rawData.slice(0, 10).toLowerCase() === REVERT_STRING_SELECTOR) return undefined
 	return `custom error: ${rawData.slice(0, 10)}`
 }

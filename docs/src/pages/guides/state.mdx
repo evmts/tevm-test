@@ -116,7 +116,12 @@ If you want normalised comparison, read the slot yourself and use
 
 ## Which client?
 
-Every state matcher accepts a `TevmNode` or a viem `Client`. When you pass something with a `request`
-method, the matcher wraps it in `createTevmNode({ fork: { transport: client } })` and reads state
-through that fork — so the matchers work against any chain your client can reach, not just a local
-Tevm node. Passing the node directly is cheaper when you already have one.
+Pass a `TevmNode` or a viem `Client`. A client from `createMemoryClient()` and its
+`client.transport.tevm` node both read the same local state, including changes made with `tevmSetAccount`.
+
+For other viem clients, TEVM creates a fork. The provider must support the RPC methods needed
+to read that state, including `eth_getProof`. A provider that lacks proof support can cause
+the assertion to throw even when the address is funded.
+
+`.not.toBeInitializedAccount(client)` passes only when TEVM reports `AccountNotFound`.
+Other lookup failures throw with the original error as the cause, with or without `.not`.

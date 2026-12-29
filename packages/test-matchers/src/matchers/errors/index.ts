@@ -148,7 +148,7 @@ export interface ErrorMatchers {
 interface ErrorAssertionWithContract<TAbi extends Abi, TErrorName extends ContractErrorName<TAbi>> {
 	/**
 	 * Chains with toBeRevertedWithError to assert error arguments in positional order.
-	 * Arguments must match exactly in the order they appear in the error.
+	 * Each supplied argument must match at its position, starting with the first.
 	 *
 	 * **Limitation**: Cannot use .not before this method.
 	 *

@@ -39,7 +39,11 @@ export const withFunctionArgs = <
 
 	const argsMatched = actualDecodedArgs
 		? actualDecodedArgs.some((decodedArgs) => {
-				return Array.isArray(decodedArgs) && args.every((arg, i) => deepEqual(decodedArgs[i], arg))
+				return (
+					Array.isArray(decodedArgs) &&
+					args.length === decodedArgs.length &&
+					args.every((arg, i) => deepEqual(decodedArgs[i], arg))
+				)
 			})
 		: false
 

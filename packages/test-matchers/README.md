@@ -277,29 +277,33 @@ await expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC')
 ```
 
 #### `toHaveState(client, expectedState)`
-Tests account state properties (balance, nonce, code, storage).
+Tests account state properties (balance, nonce, deployedBytecode, storage). Only the keys you provide are checked.
 ```typescript
+import { toHex } from 'viem'
+
 await expect('0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC')
   .toHaveState(client, {
     balance: 1000n,
     nonce: 5n,
-    code: '0x6080...',
-    storage: { '0x0': '0x1' }
+    deployedBytecode: '0x6080...',
+    storage: { [toHex(0, { size: 32 })]: toHex(1, { size: 1 }) }
   })
 ```
 
 #### `toHaveStorageAt(client, expectedStorage)`
-Tests contract storage values at specific slots.
+Tests contract storage values at specific slots. Slots and values are compared exactly, so write slots as 32-byte hex and values as the node stores them.
 ```typescript
+import { toHex } from 'viem'
+
 // Single slot
 await expect(contractAddress)
-  .toHaveStorageAt(client, { slot: '0x0', value: '0x1' })
+  .toHaveStorageAt(client, { slot: toHex(0, { size: 32 }), value: toHex(1, { size: 1 }) })
 
 // Multiple slots
 await expect(contractAddress)
   .toHaveStorageAt(client, [
-    { slot: '0x0', value: '0x1' },
-    { slot: '0x1', value: '0x2' }
+    { slot: toHex(0, { size: 32 }), value: toHex(1, { size: 1 }) },
+    { slot: toHex(1, { size: 32 }), value: toHex(2, { size: 1 }) }
   ])
 ```
 

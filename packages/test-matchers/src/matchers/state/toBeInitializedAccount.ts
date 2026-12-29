@@ -1,6 +1,8 @@
 import { getAccountHandler } from '@tevm/actions'
-import { createTevmNode, type TevmNode } from '@tevm/node'
+import { AccountNotFoundError } from '@tevm/errors'
+import type { TevmNode } from '@tevm/node'
 import { type Address, type Client, isAddress } from 'viem'
+import { resolveNode } from '../../common/resolveNode.js'
 import type { ContainsAddress } from '../../common/types.js'
 
 /**
@@ -15,8 +17,16 @@ export const toBeInitializedAccount = async (received: Address | ContainsAddress
 	const address = typeof received === 'string' ? received : received.address
 	if (!isAddress(address)) throw new Error(`Invalid address: ${address}`)
 
-	const node = 'request' in client ? createTevmNode({ fork: { transport: client } }) : client
+	const node = resolveNode(client)
 	const account = await getAccountHandler(node, { throwOnFail: false })({ address })
+
+	// Only a missing account is a mismatch. A failed read must also reject a negated assertion.
+	if (account.errors) {
+		const cause = account.errors.find((error) => !(error instanceof AccountNotFoundError))
+		if (cause || account.errors.length === 0) {
+			throw new Error(cause?.message ?? 'Could not retrieve account', { cause })
+		}
+	}
 
 	const pass = account.errors === undefined
 

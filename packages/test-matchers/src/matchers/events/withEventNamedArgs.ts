@@ -40,7 +40,8 @@ export const withEventNamedArgs = <
 			eventName: eventName,
 		})
 
-		const decodedArgs = decodedLog.args as unknown as Record<string, unknown>
+		// viem leaves `args` undefined for events without inputs.
+		const decodedArgs = (decodedLog.args ?? {}) as unknown as Record<string, unknown>
 		actualNamedArgsFromLogs.push(decodedArgs)
 
 		// Check if all expected args match

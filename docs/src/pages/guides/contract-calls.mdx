@@ -12,6 +12,11 @@ replaying the transaction under the `4byteTracer` and inspecting the calldata re
 Chain `.withFunctionArgs(...)` for an exact positional match on the decoded arguments, or
 `.withFunctionNamedArgs({...})` for a partial match by parameter name.
 
+For a contract deployed on a TEVM memory client, pass the same client to
+the matcher. It traces on the node that holds the deployment. An external
+viem client uses a fork and needs a provider that supports block replay and
+account proofs.
+
 ## Complete example
 
 `AdvancedContract` from `@tevm/test-utils` calls out to a helper contract, so it exercises both direct

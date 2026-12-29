@@ -32,19 +32,19 @@ export const toBeRevertedWithError = async <
 
 	const actualSelector = decodedRevertData
 		? AbiItem.getSelector(decodedRevertData.abiItem)
-		: rawRevertData?.slice(0, 10)
+		: rawRevertData?.slice(0, 10).toLowerCase()
 
 	// Handle error signature or selector
 	if (typeof contractOrErrorIdentifier === 'string') {
 		const errorSelector = isHex(contractOrErrorIdentifier)
-			? contractOrErrorIdentifier
+			? contractOrErrorIdentifier.toLowerCase()
 			: AbiItem.getSelector(
 					contractOrErrorIdentifier.startsWith('error')
 						? contractOrErrorIdentifier
 						: `error ${contractOrErrorIdentifier}`,
 				)
 
-		if (!isRevert || actualSelector === undefined) {
+		if (!isRevert || actualSelector?.length !== 10) {
 			return {
 				pass: false,
 				actual: actualSelector,
@@ -78,14 +78,14 @@ export const toBeRevertedWithError = async <
 	// Contract + error name case
 	if (typeof errorName !== 'string') throw new Error('You need to provide an error name as a second argument')
 	const contract = contractOrErrorIdentifier
-	const errorAbi = contract.abi.find((item): item is AbiError => item.type === 'error' && item.name === errorName)
+	const errorAbis = contract.abi.filter((item): item is AbiError => item.type === 'error' && item.name === errorName)
 
-	if (!errorAbi)
+	if (errorAbis.length === 0)
 		throw new Error(
 			`Error ${errorName} not found in contract ABI. Please make sure you've compiled the latest version before running the test.`,
 		)
 
-	if (!isRevert || actualSelector === undefined) {
+	if (!isRevert || actualSelector?.length !== 10) {
 		return {
 			pass: false,
 			actual: actualSelector === undefined ? undefined : `error ${decodedRevertData?.errorName ?? actualSelector}`,
@@ -99,7 +99,7 @@ export const toBeRevertedWithError = async <
 		}
 	}
 
-	const pass = isRevert && actualSelector === AbiItem.getSelector(errorAbi)
+	const pass = isRevert && errorAbis.some((item) => AbiItem.getSelector(item) === actualSelector)
 
 	return {
 		pass,
