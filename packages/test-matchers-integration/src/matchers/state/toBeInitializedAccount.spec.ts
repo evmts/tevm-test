@@ -2,7 +2,7 @@ import { deployHandler, setAccountHandler } from '@tevm/actions'
 import { SimpleContract } from '@tevm/contract'
 import { createMemoryClient } from '@tevm/memory-client'
 import { createTevmNode } from '@tevm/node'
-import { type Address, parseEther } from 'viem'
+import { type Address, createClient, custom, parseEther } from 'viem'
 import { assert, beforeAll, describe, expect, it } from 'vitest'
 
 describe('toBeInitializedAccount', () => {
@@ -87,9 +87,30 @@ describe('toBeInitializedAccount', () => {
 		})
 	})
 
-	// TODO: unskip once eth_getProof is implemented
-	describe.skip('provider', () => {
-		it('should work with an EIP1193 client', async () => {
+	describe('provider', () => {
+		it('rejects a failed proof request on an ordinary viem client even with .not', async () => {
+			const local = createMemoryClient()
+			await local.tevmSetAccount({ address: initializedAccount, balance: 1n })
+			const provider = createClient({
+				transport: custom(
+					{
+						request: async (request) => {
+							if (request.method === 'eth_getProof') throw new Error('account proofs unavailable')
+							return local.request(request)
+						},
+					},
+					{ retryCount: 0 },
+				),
+			})
+			// Only a TEVM transport may supply the local node.
+			Object.assign(provider.transport, { tevm: local.transport.tevm })
+
+			const diagnostic = { cause: { message: expect.stringContaining('account proofs unavailable') } }
+			await expect(expect(initializedAccount).not.toBeInitializedAccount(provider)).rejects.toMatchObject(diagnostic)
+			await expect(expect(initializedAccount).toBeInitializedAccount(provider)).rejects.toMatchObject(diagnostic)
+		})
+
+		it('reads the local state of a TEVM memory client', async () => {
 			const eip1193Client = createMemoryClient()
 			await eip1193Client.tevmSetAccount({
 				address: initializedAccount,
@@ -98,6 +119,14 @@ describe('toBeInitializedAccount', () => {
 			})
 
 			await expect(initializedAccount).toBeInitializedAccount(eip1193Client)
+			await expect(initializedAccount).toBeInitializedAccount(eip1193Client.transport.tevm)
+			await expect(expect(initializedAccount).not.toBeInitializedAccount(eip1193Client)).rejects.toThrowError(
+				`Expected account ${initializedAccount} not to be initialized`,
+			)
+			await expect(uninitializedAccount).not.toBeInitializedAccount(eip1193Client)
+			await expect(expect(uninitializedAccount).toBeInitializedAccount(eip1193Client)).rejects.toThrowError(
+				`account ${uninitializedAccount} not found`,
+			)
 		})
 	})
 })

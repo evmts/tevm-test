@@ -32,19 +32,19 @@ export const toBeRevertedWithError = async <
 
 	const actualSelector = decodedRevertData
 		? AbiItem.getSelector(decodedRevertData.abiItem)
-		: rawRevertData?.slice(0, 10)
+		: rawRevertData?.slice(0, 10).toLowerCase()
 
 	// Handle error signature or selector
 	if (typeof contractOrErrorIdentifier === 'string') {
 		const errorSelector = isHex(contractOrErrorIdentifier)
-			? contractOrErrorIdentifier
+			? contractOrErrorIdentifier.toLowerCase()
 			: AbiItem.getSelector(
 					contractOrErrorIdentifier.startsWith('error')
 						? contractOrErrorIdentifier
 						: `error ${contractOrErrorIdentifier}`,
 				)
 
-		if (!isRevert || actualSelector === undefined) {
+		if (!isRevert || actualSelector?.length !== 10) {
 			return {
 				pass: false,
 				actual: actualSelector,
@@ -85,7 +85,7 @@ export const toBeRevertedWithError = async <
 			`Error ${errorName} not found in contract ABI. Please make sure you've compiled the latest version before running the test.`,
 		)
 
-	if (!isRevert || actualSelector === undefined) {
+	if (!isRevert || actualSelector?.length !== 10) {
 		return {
 			pass: false,
 			actual: actualSelector === undefined ? undefined : `error ${decodedRevertData?.errorName ?? actualSelector}`,

@@ -164,6 +164,10 @@ but some of them didn't pass (at indexes [1])
 
 ## Passing a client instead of a node
 
-All four matchers accept either a `TevmNode` or a viem `Client`. When given a viem client, the matcher
-first waits for the receipt via `waitForTransactionReceipt`, then traces. Tracing through an EIP-1193
-fork client currently requires replaying the receipt block, so prefer passing a `TevmNode` where you can.
+All four matchers accept a TevmNode or a viem Client. For a client the matcher
+waits for the transaction receipt before tracing. A TEVM memory client traces
+on its own node, including changes to tokens deployed only in memory.
+
+For other clients, TEVM creates a fork. The provider needs to serve the
+receipt block and any account proofs required for replay. If the provider
+cannot supply them, use the original TEVM node or its memory client.

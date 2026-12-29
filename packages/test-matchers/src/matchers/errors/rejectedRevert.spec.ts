@@ -84,3 +84,17 @@ describe('revert matchers with a rejected transaction', () => {
 		}
 	})
 })
+
+it.each(['could not revert local connection settings', 'gateway timed out waiting for execution reverted telemetry'])(
+	'preserves a transport error whose message includes revert text: %s',
+	async (message) => {
+		const cause = new BaseError(message)
+		const tx = Promise.reject(cause)
+		for (const check of [() => expect(tx).toBeReverted(), () => expect(tx).not.toBeReverted()]) {
+			await expect(check()).rejects.toMatchObject({
+				message: 'Expected transaction to be or not be reverted, but a different error was thrown',
+				cause,
+			})
+		}
+	},
+)

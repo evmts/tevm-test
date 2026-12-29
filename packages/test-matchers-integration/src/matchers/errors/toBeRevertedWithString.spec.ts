@@ -154,36 +154,16 @@ describe('toBeRevertedWithString', () => {
 		})
 	})
 
-	describe('with a call to a contract that reverts and a special character in the revert string', () => {
-		it('should handle special characters in expected string', async () => {
-			// This test assumes the error message contains special characters
-			// If not available in ErrorContract, this tests the matcher's ability to handle them
-			await expect(() =>
-				expect(writeContract(client, errorContract.write.revertWithStringError())).toBeRevertedWithString(
-					client,
-					'This is a "quoted" error with \n newlines',
-				),
-			).rejects.toThrow()
-		})
-
-		it('should be case sensitive', async () => {
-			await expect(() =>
-				expect(writeContract(client, errorContract.write.revertWithStringError())).toBeRevertedWithString(
-					client,
-					'this is a string error message',
-				),
-			).rejects.toThrow()
-		})
-
-		it('should handle whitespace exactly', async () => {
-			await expect(() =>
-				expect(writeContract(client, errorContract.write.revertWithStringError())).toBeRevertedWithString(
-					client,
-					' This is a string error message ',
-				),
-			).rejects.toThrow()
-		})
-	})
+	it.each(['this is a string error message', ' This is a string error message '])(
+		'rejects changes to the case or whitespace of "%s"',
+		async (reason) => {
+			const tx = writeContract(client, errorContract.write.revertWithStringError())
+			await expect(tx).toBeRevertedWithString(client, 'This is a string error message')
+			await expect(expect(tx).toBeRevertedWithString(client, reason)).rejects.toThrowError(
+				`Expected transaction to be reverted with revert string ${reason}`,
+			)
+		},
+	)
 
 	describe('with a negative assertion .not.toBeRevertedWithString', () => {
 		it('should pass when revert string is different', async () => {

@@ -179,9 +179,8 @@ describe('toHaveStorageAt', () => {
 		})
 	})
 
-	// TODO: unskip once eth_getProof is implemented
-	describe.skip('provider', () => {
-		it('should work with an EIP1193 client', async () => {
+	describe('provider', () => {
+		it('reads the local state of a TEVM memory client', async () => {
 			const client = createMemoryClient()
 			await client.tevmSetAccount({
 				...contract,

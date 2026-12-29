@@ -1,7 +1,7 @@
 import { debugTraceTransactionJsonRpcProcedure, type PrestateTraceResult } from '@tevm/actions'
-import { createTevmNode, type TevmNode } from '@tevm/node'
-import { type Address, type Client, type Hex, isHex } from 'viem'
-import { waitForTransactionReceipt } from 'viem/actions'
+import type { TevmNode } from '@tevm/node'
+import type { Address, Client, Hex } from 'viem'
+import { handleTransaction as resolveTransaction } from '../../common/handleTransaction.js'
 import type { ContainsTransactionAny } from '../../common/types.js'
 import { getBalanceChange } from './getBalanceChange.js'
 import { getTokenBalanceChange } from './getTokenBalanceChange.js'
@@ -17,35 +17,7 @@ export const handleTransaction = async (
 	tx: ContainsTransactionAny | Promise<ContainsTransactionAny>,
 	opts: { client: Client | TevmNode },
 ): Promise<HandleTransactionResult> => {
-	const { client } = opts
-	const res = tx instanceof Promise ? await tx : tx
-
-	const node = 'request' in client ? createTevmNode({ fork: { transport: client } }) : client
-
-	const txHash =
-		// If it's a transaction receipt
-		typeof res === 'object' && 'transactionHash' in res
-			? res.transactionHash
-			: // If it's a call result
-				typeof res === 'object' && 'txHash' in res
-				? res.txHash
-				: // If it's already a transaction hash
-					typeof res === 'string' && isHex(res)
-					? res
-					: undefined
-
-	if (txHash === undefined) {
-		throw new Error(
-			'Transaction hash is undefined, you need to pass a transaction hash, receipt or call result, or a promise that resolves to one of those',
-		)
-	}
-
-	// If a client was passed, we assume the tx will get mined consumer side, so we just need to wait for it
-	if ('request' in client) {
-		await waitForTransactionReceipt(client, { hash: txHash })
-	}
-
-	// Now we can replay the transaction with a prestate tracer to figure out the balance changes
+	const { node, txHash } = await resolveTransaction(opts.client, tx)
 	return await getDiffMethodsFromPrestateTrace(node, txHash)
 }
 

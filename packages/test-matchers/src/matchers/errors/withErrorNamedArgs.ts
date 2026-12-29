@@ -28,8 +28,11 @@ export const withErrorNamedArgs = <
 		throw new Error('withErrorNamedArgs() requires a contract with abi and error name')
 
 	const { contract, decodedRevertData, rawRevertData } = previousState
-	const decodedRevert =
-		decodedRevertData ?? (rawRevertData ? decodeErrorResult({ abi: contract?.abi, data: rawRevertData }) : undefined)
+	// Names are absent from the selector. Use the caller's ABI for the labels,
+	// even if viem decoded the same signature under different parameter names.
+	const decodedRevert = rawRevertData
+		? decodeErrorResult({ abi: contract?.abi, data: rawRevertData })
+		: decodedRevertData
 	if (!decodedRevert) throw new Error('Could not decode revert data')
 	// viem leaves `args` undefined for errors without inputs.
 	const decodedArgs = decodedRevert.args ?? []
@@ -42,7 +45,7 @@ export const withErrorNamedArgs = <
 	)
 
 	const argsMatched = Object.keys(expectedArgs).every(
-		(key) => key in namedArgs && deepEqual(namedArgs[key], expectedArgs[key as keyof typeof expectedArgs]),
+		(key) => Object.hasOwn(namedArgs, key) && deepEqual(namedArgs[key], expectedArgs[key as keyof typeof expectedArgs]),
 	)
 
 	return {

@@ -232,37 +232,20 @@ describe('toBeReverted', () => {
 			}
 		})
 
-		// TODO: re-enable when non-revert viem errors with decoded data are no longer formatted as revert reasons.
-		it.skip('should fail if the transaction throws an invalid nonce error', async () => {
-			const { nonce } = await tevmGetAccount(client, {
-				address: PREFUNDED_ACCOUNTS[0].address,
+		it.each(['nonce', 'gas'] as const)('preserves the %s validation failure in both polarities', async (kind) => {
+			const { nonce } = await tevmGetAccount(client, { address: PREFUNDED_ACCOUNTS[0].address })
+			const validation = kind === 'nonce' ? { nonce: Number(nonce) + 1 } : { gas: 0n }
+			const tx = writeContract(client, { ...simpleContract.write.set(1n), ...validation })
+			const cause: unknown = await tx.catch((error: unknown) => error)
+			expect(cause).toMatchObject({
+				name: 'ContractFunctionExecutionError',
+				details: expect.stringContaining(kind === 'nonce' ? 'correct nonce' : 'lower than the minimum gas limit'),
 			})
-			try {
-				await expect(
-					writeContract(client, {
-						...simpleContract.write.set(1n),
-						nonce: Number(nonce) + 1,
-					}),
-				).toBeReverted(client)
-				assert(false, 'should have thrown')
-			} catch (error: any) {
-				expect(error.message).toContain(
-					'Expected transaction to be or not be reverted, but a different error was thrown',
-				)
-				// The error type can be either TransactionReceiptNotFoundError or TransactionRejectedRpcError
-				// depending on how the nonce validation happens
-				expect(['TransactionReceiptNotFoundError', 'TransactionRejectedRpcError']).toContain(error.cause.name)
-			}
-		})
-
-		// TODO: re-enable when non-revert viem errors with decoded data are no longer formatted as revert reasons.
-		it.skip('should fail if the transaction throws an insufficient gas error', async () => {
-			try {
-				await expect(writeContract(client, { ...simpleContract.write.set(1n), gas: 0n })).toBeReverted(client)
-				assert(false, 'should have thrown')
-			} catch (error: any) {
-				expect(error.message).toBe('Expected transaction to be or not be reverted, but a different error was thrown')
-				expect(error.cause.name).toContain('TransactionReceiptNotFoundError')
+			for (const assertion of [() => expect(tx).toBeReverted(client), () => expect(tx).not.toBeReverted(client)]) {
+				await expect(assertion()).rejects.toMatchObject({
+					message: 'Expected transaction to be or not be reverted, but a different error was thrown',
+					cause,
+				})
 			}
 		})
 	})

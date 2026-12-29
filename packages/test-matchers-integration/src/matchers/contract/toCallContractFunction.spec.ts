@@ -366,8 +366,7 @@ describe('toCallContractFunction', () => {
 	})
 
 	describe('with memory client', () => {
-		// TODO: unskip when we support eth_getProof
-		it.skip('should work with an eip1193 client', async () => {
+		it('traces the call on the original memory client', async () => {
 			const client = createMemoryClient()
 
 			// Deploy contract in client
@@ -385,7 +384,8 @@ describe('toCallContractFunction', () => {
 				addToBlockchain: true,
 			})
 
-			await expect(res).toCallContractFunction(client, clientContract, 'setNumber')
+			await expect(res).toCallContractFunction(client, clientContract, 'setNumber').withFunctionArgs(100n)
+			await expect(res).not.toCallContractFunction(client, clientContract, 'setBool')
 		})
 	})
 

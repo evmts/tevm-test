@@ -1,3 +1,4 @@
+import { AccountNotFoundError } from '@tevm/errors'
 import { createTevmNode } from '@tevm/node'
 import * as fc from 'fast-check'
 import { type Hex, numberToHex } from 'viem'
@@ -49,13 +50,25 @@ describe('account reads', () => {
 		expect(result.actual).toBe(account)
 		expect(result.message()).toContain('not to be initialized')
 	})
-	it('includes the first reader error in a failed initialization assertion', async () => {
-		read.mockResolvedValueOnce({ errors: [new Error('missing'), new Error('later')] })
+	it('reports an absent account as a failed initialization assertion', async () => {
+		read.mockResolvedValueOnce({ errors: [new AccountNotFoundError('missing')] })
 		const result = await toBeInitializedAccount(address, node)
 		expect(result.pass).toBe(false)
 		expect(result.message()).toContain(address)
 		expect(result.message()).toContain('missing')
-		expect(result.message()).not.toContain('later')
+	})
+	it('throws the first reader failure with its cause even if the message suggests a missing account', async () => {
+		const failure = new Error(`account ${address} not found`)
+		read.mockResolvedValueOnce({ errors: [failure, new Error('later')] })
+		await expect(toBeInitializedAccount(address, node)).rejects.toMatchObject({
+			message: failure.message,
+			cause: failure,
+		})
+	})
+	it('rejects mixed errors even if the first error indicates an absent account', async () => {
+		const failure = new Error('backend unavailable')
+		read.mockResolvedValueOnce({ errors: [new AccountNotFoundError('missing'), failure] })
+		await expect(toBeInitializedAccount(address, node)).rejects.toMatchObject({ cause: failure })
 	})
 	it('propagates rejected account reads without converting them into negative assertions', async () => {
 		const failure = new Error('backend unavailable')
@@ -71,6 +84,7 @@ describe('account reads', () => {
 	})
 	it('falls back to a retrieval diagnostic if the error list is empty', async () => {
 		read.mockResolvedValue({ errors: [] })
+		await expect(toBeInitializedAccount(address, node)).rejects.toThrow('Could not retrieve account')
 		await expect(toHaveState(address, node, {})).rejects.toThrow('Could not retrieve account')
 		await expect(toHaveStorageAt(address, node, [])).rejects.toThrow('Could not retrieve account')
 	})

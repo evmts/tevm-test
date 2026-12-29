@@ -6,6 +6,7 @@ import { PREFUNDED_ACCOUNTS } from '@tevm/utils'
 import type { Address } from 'viem'
 import { parseEther } from 'viem'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
+import { minedReceipt } from './minedReceipt.js'
 
 const sender = PREFUNDED_ACCOUNTS[1]
 const recipient = PREFUNDED_ACCOUNTS[2]
@@ -43,8 +44,7 @@ describe('toChangeTokenBalance', () => {
 	})
 
 	describe('with transactions that change token balance', () => {
-		// TODO: this will work once we implement eth_getProof
-		it.skip('should work with an eip1193 client', async () => {
+		it('traces both sides of a token transfer on a memory client', async () => {
 			const client = createMemoryClient()
 
 			// Deploy token in client
@@ -109,7 +109,7 @@ describe('toChangeTokenBalance', () => {
 					...tokenContract.write.transfer(recipient.address, amount),
 					from: sender.address,
 					addToBlockchain: true,
-				}).then((res) => (res.txHash ? ({ transactionHash: res.txHash } as any) : undefined)),
+				}).then(({ txHash }) => minedReceipt(node, txHash)),
 			).toChangeTokenBalance(node, tokenAddress, sender, -amount)
 		})
 
@@ -140,8 +140,7 @@ describe('toChangeTokenBalance', () => {
 				from: sender.address,
 				addToBlockchain: true,
 			})
-			if (!txHash) throw new Error('txHash is undefined')
-			const txReceipt = { transactionHash: txHash } as any
+			const txReceipt = await minedReceipt(node, txHash)
 
 			await expect(txReceipt).toChangeTokenBalance(node, tokenAddress, sender, -amount)
 			await expect(txReceipt).toChangeTokenBalance(node, tokenAddress, recipient, amount)

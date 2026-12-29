@@ -34,6 +34,7 @@ describe('published entry points', () => {
 		`)
 		expect(path).toMatch(/\/dist\/index\.js$/)
 		// test-matchers only registers matchers on import; the others export values.
+		if (name === '@tevm/test-node') expect(keys).toContain('loadFixture')
 		if (name !== '@tevm/test-matchers') expect(keys.length).toBeGreaterThan(0)
 	})
 

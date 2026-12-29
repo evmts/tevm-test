@@ -15,7 +15,7 @@ export interface StateMatchers {
 	 *
 	 * @param client - The client or node to use for state queries
 	 *
-	 * @throws If the received value is not a valid address.
+	 * @throws If the address is invalid or a read fails for a reason other than a missing account, even with `.not`.
 	 *
 	 * @example
 	 * ```typescript
