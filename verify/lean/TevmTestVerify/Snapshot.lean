@@ -184,6 +184,126 @@ theorem snapshot_id_fresh {σ : Type} (n : Node σ) (h : WF n) :
 theorem snapshot_id_increasing {σ : Type} (n : Node σ) :
     (snapshot n).2 < (snapshot (snapshot n).1).2 := Nat.lt_succ_self _
 
+/-! ### Snapshot lifetime across mixed traces -/
+
+/-- The three operations accepted by the snapshot oracle, with arbitrary state updates. -/
+inductive Op (σ : Type) where
+  | write (f : σ → σ)
+  | snapshot
+  | revert (id : Nat)
+
+/-- Run a trace, including any failed revert attempts. -/
+def run {σ : Type} (n : Node σ) : List (Op σ) → Node σ
+  | [] => n
+  | .write f :: ops => run (write n f) ops
+  | .snapshot :: ops => run (snapshot n).1 ops
+  | .revert k :: ops => run (revertTo n k).1 ops
+
+/-- Reverts never rewind the counter. Only snapshot creation advances it. -/
+theorem run_counter {σ : Type} (n : Node σ) (ops : List (Op σ)) (h : WF n) :
+    WF (run n ops) ∧
+      (run n ops).nextId = n.nextId + ops.countP (fun | .snapshot => true | _ => false) := by
+  induction ops generalizing n with
+  | nil => exact ⟨h, rfl⟩
+  | cons op ops ih =>
+    cases op with
+    | write f =>
+      simpa [run, List.countP_cons, write] using ih (write n f) (wf_write n f h)
+    | snapshot =>
+      simpa [run, List.countP_cons, snapshot, Nat.add_assoc, Nat.add_comm]
+        using ih (snapshot n).1 (wf_snapshot n h)
+    | revert r =>
+      have same : (revertTo n r).1.nextId = n.nextId := by unfold revertTo; split <;> rfl
+      simpa [run, List.countP_cons, same] using ih (revertTo n r).1 (wf_revertTo n r h)
+
+/--
+An id below the starting counter retains exactly its original state iff it was
+live and the trace never targets a live id at or below it. Liveness here is
+checked only in the starting table. An attempt on a hole left by a prior
+rollback is harmless, and new snapshots can only acquire higher ids.
+-/
+theorem find_run_iff {σ : Type} (n : Node σ) (ops : List (Op σ)) (id : Nat) (s : σ)
+    (h : id < n.nextId) :
+    find id (run n ops).snaps = some s ↔
+      find id n.snaps = some s ∧
+      ∀ k, k ≤ id → Op.revert k ∈ ops → find k n.snaps = none := by
+  induction ops generalizing n with
+  | nil => simp [run]
+  | cons op ops ih =>
+    cases op with
+    | write f =>
+      simpa [run, write] using ih (write n f) h
+    | snapshot =>
+      have keep (k : Nat) (hk : k ≤ id) :
+          find k (snapshot n).1.snaps = find k n.snaps := by
+        have hne : n.nextId ≠ k := by omega
+        simp [snapshot, find, hne]
+      rw [run, ih _ (Nat.lt_succ_of_lt h), keep id (Nat.le_refl _)]
+      simp only [List.mem_cons, reduceCtorEq, false_or]
+      exact and_congr_right fun _ => forall_congr' fun k =>
+        forall_congr' fun hk => by rw [keep k hk]
+    | revert r =>
+      rw [run]
+      cases hr : find r n.snaps with
+      | none =>
+        rw [revert_unknown_noop n r hr, ih n h]
+        simp only [List.mem_cons, Op.revert.injEq]
+        grind
+      | some v =>
+        simp only [revertTo, hr]
+        rw [ih { n with cur := v, snaps := prune r n.snaps } h]
+        by_cases hle : r ≤ id
+        · rw [find_prune_ge r id hle]
+          simp only [List.mem_cons, Op.revert.injEq]
+          grind
+        · have keep (k : Nat) (hk : k ≤ id) :
+              find k (prune r n.snaps) = find k n.snaps :=
+            find_prune_lt r k (by omega) n.snaps
+          rw [keep id (Nat.le_refl _)]
+          simp only [List.mem_cons, Op.revert.injEq]
+          exact and_congr_right fun _ => forall_congr' fun k =>
+            forall_congr' fun hk => by
+              have hne : k ≠ r := by omega
+              simp [keep k hk, hne]
+
+/--
+After taking a snapshot, a final revert succeeds and restores the entire saved
+state exactly when no intervening revert targeted that snapshot or a live
+predecessor. The trace may create and revert arbitrarily many nested snapshots.
+-/
+theorem revert_restores_trace_iff {σ : Type} (n : Node σ) (ops : List (Op σ)) :
+    let saved := (snapshot n).1
+    let id := (snapshot n).2
+    let result := revertTo (run saved ops) id
+    (result.2 = true ∧ result.1.cur = n.cur) ↔
+      ∀ k, k ≤ id → Op.revert k ∈ ops → find k saved.snaps = none := by
+  intro saved id result
+  have h := find_run_iff saved ops id n.cur (Nat.lt_succ_self _)
+  have initial : find id saved.snaps = some n.cur := by simp [saved, id, snapshot, find]
+  rw [initial, and_iff_right rfl] at h
+  rw [← h]
+  unfold result revertTo
+  cases find id (run saved ops).snaps <;> simp
+
+/--
+Every previously issued id invalidated by a successful revert stays unusable
+after arbitrary further operations. The upper bound matters: an id that has
+yet to be issued can become live during the trace.
+-/
+theorem revert_single_use_trace {σ : Type} (n : Node σ) (id id' : Nat) (ops : List (Op σ))
+    (hok : (revertTo n id).2 = true) (hge : id ≤ id') (hlt : id' < n.nextId) :
+    let later := run (revertTo n id).1 ops
+    revertTo later id' = (later, false) := by
+  intro later
+  apply revert_unknown_noop
+  cases hf : find id' later.snaps with
+  | none => rfl
+  | some s =>
+    have survives := (find_run_iff n (.revert id :: ops) id' s hlt).mp hf
+    have absent := survives.2 id hge List.mem_cons_self
+    rw [revert_unknown_noop n id absent] at hok
+    contradiction
+
 /-! ### Non-vacuity witnesses -/
 
 def start : Node Nat := { cur := 10, nextId := 1, snaps := [] }
@@ -194,5 +314,17 @@ example : (revertTo (write (snapshot start).1 (· + 5)) 1).2 = true := rfl
 example : (revertTo (revertTo (write (snapshot start).1 (· + 5)) 1).1 1).2 = false := rfl
 example : (revertTo start 9).2 = false := rfl
 example : (snapshot (revertTo (snapshot start).1 1).1).2 = 2 := rfl
+
+-- Id 2 is a hole. Retrying it and rolling back id 4 both leave id 3 intact.
+example :
+    let n := run start [.snapshot, .snapshot, .revert 2, .write (· + 7), .snapshot,
+      .write (· * 2), .snapshot, .write (· + 8), .revert 2, .revert 4, .write (· + 1)]
+    n.cur = 35 ∧ revertTo n 4 = (n, false) ∧
+      revertTo n 3 = (⟨17, 5, [(1, 10)]⟩, true) := ⟨rfl, rfl, rfl⟩
+
+-- Reverting id 1 retires id 2, while the next snapshot can still issue id 3.
+example :
+    let n := run start [.snapshot, .snapshot, .revert 1, .revert 3, .write (· + 1), .snapshot]
+    revertTo n 2 = (n, false) ∧ revertTo n 3 = (⟨11, 4, []⟩, true) := ⟨rfl, rfl⟩
 
 end TevmTestVerify.Snapshot

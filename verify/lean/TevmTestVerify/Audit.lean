@@ -39,7 +39,8 @@ namespace TevmTestVerify
 #assert_axioms
   Snapshot.revert_restores Snapshot.revert_single_use Snapshot.revert_keeps_earlier
   Snapshot.revert_unknown_noop Snapshot.snapshot_id_fresh Snapshot.snapshot_id_increasing
-  Snapshot.wf_snapshot Snapshot.wf_revertTo
+  Snapshot.wf_snapshot Snapshot.wf_revertTo Snapshot.run_counter
+  Snapshot.find_run_iff Snapshot.revert_restores_trace_iff Snapshot.revert_single_use_trace
 
 #assert_axioms
   RpcCache.hit RpcCache.miss RpcCache.pending RpcCache.passthrough RpcCache.cache_stable
