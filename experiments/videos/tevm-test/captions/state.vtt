@@ -1,0 +1,78 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.708
+This is where evmts/tevm-test stood on 25 December 2026.
+
+2
+00:00:03.708 --> 00:00:10.125
+It holds three packages: Vitest assertions, a node
+that records chain data, and shared test contracts.
+
+3
+00:00:10.125 --> 00:00:15.375
+Unit tests run a contract in an in-memory EVM and check the result with a matcher.
+
+4
+00:00:15.375 --> 00:00:19.625
+Fork tests save chain answers on the first run, then replay them.
+
+5
+00:00:19.625 --> 00:00:24.292
+npm has carried test-utils since May 2024, and the other two since 2025.
+
+6
+00:00:24.292 --> 00:00:28.708
+All three were last published on 22 May 2026, from the old monorepo.
+
+7
+00:00:28.708 --> 00:00:32.583
+The new repository's main branch last moved on 19 December.
+
+8
+00:00:32.583 --> 00:00:38.375
+A plain install gives a prerelease from October
+2025. The newer candidate needs the rc tag.
+
+9
+00:00:38.375 --> 00:00:42.458
+The source says 1.0.0, but npm has no 1.0.0 of these packages.
+
+10
+00:00:42.458 --> 00:00:46.167
+A release branch already prepares 1.0.1 for two of them.
+
+11
+00:00:46.167 --> 00:00:51.958
+Last week npm counted 985 downloads of test-utils,
+47 of test-node and 36 of test-matchers.
+
+12
+00:00:51.958 --> 00:00:56.375
+One public package depends on test-utils, and none on the other two.
+
+13
+00:00:56.375 --> 00:01:01.208
+These count installs, so they cannot tell us how many people use the tools.
+
+14
+00:01:01.208 --> 00:01:06.750
+Hardhat's matchers and the Anvil helpers see roughly 18,000 to 177,000 installs a week.
+
+15
+00:01:06.750 --> 00:01:13.000
+Tevm's matchers and test node see dozens. The tools
+overlap in purpose but are not interchangeable.
+
+16
+00:01:13.000 --> 00:01:18.708
+GitHub's pages and npm's download history were
+not reachable, so these figures stay blank.
+
+17
+00:01:18.708 --> 00:01:22.375
+That also means this video makes no claim about growth.
+
+18
+00:01:22.375 --> 00:01:28.042
+The code has its new home. The sign to look for is a first npm release published from it.

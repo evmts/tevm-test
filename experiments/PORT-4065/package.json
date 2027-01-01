@@ -1,0 +1,15 @@
+{
+	"name": "@tevm/test-docs-experiment-port-4065",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"description": "Prototype: every example on test.tevm.sh runs, live and editable, in the reader's browser.",
+	"scripts": {
+		"build": "node build.mjs",
+		"start": "node build.mjs && node serve.mjs",
+		"docs:check": "node extract.mjs && ../../packages/test-matchers/node_modules/.bin/vitest run --config oracle.config.mjs",
+		"oracle": "node mutants.mjs && ORACLE_GLOB='dist/mutants/*.spec.ts' ../../packages/test-matchers/node_modules/.bin/vitest run --config oracle.config.mjs --reporter=json --outputFile=dist/oracle.json || test -s dist/oracle.json",
+		"test": "node build.mjs && node --test test/browser.test.mjs",
+		"bench": "node build.mjs >&2 && node bench.mjs"
+	}
+}
